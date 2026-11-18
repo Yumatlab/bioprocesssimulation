@@ -26,7 +26,13 @@ verified state before that is version 3.0.1.
   control (MATLAB had them crossed). No effect on any shipped data, whose
   limits are equal.
 
-Both leave the *E. coli* verification record of 3.0.1 unchanged to the digit.
+- **F-05** The respiratory quotient is corrected in the step that computed
+  it, not one step later; the newest value is no longer shown at zero or
+  below. The computation is unchanged to the bit.
+- **F-10** checked: the false log line of the pulse feed is not in the port;
+  whether the manual feed should be switched off at a pulse is open.
+
+All leave the *E. coli* verification record of 3.0.1 unchanged to the digit.
 
 Planned next: the controller tuning tool (`Projektplan_Regleroptimierung.md`).
 

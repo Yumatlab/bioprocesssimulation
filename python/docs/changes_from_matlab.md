@@ -199,6 +199,23 @@ to the digit. With different limits, each pump now follows its own: tested
 by changing only the *other* pump's limit and requiring the working pump's
 flow to stay identical — with the crossed limits it did not.
 
+### 1.12 The respiratory quotient is corrected where it is computed — 3.1.0 (F-05)
+
+**MATLAB:** the carbon balance divides by RQ, so a value of zero or below is
+replaced by 0.0001 — but in the *previous* step's slot, at the start of the
+next step. Until then the newest stored value stood at zero or below.
+**Now:** the value is replaced in the step that computed it.
+**Why:** what the computation used and what was shown differed. The
+Variable Pool, the plot and a save made right after a step all read the
+newest value — one the model never computed with.
+**Effect (measured):** none on the computation. The only reader of RQ runs
+after the correction and reads the previous step, so it gets the same number
+either way; every series of a 600-step run is identical with the old and the
+new code, RQ itself everywhere but the newest slot. How often it mattered:
+in 2 h, 57 steps (*E. coli* 716) and 139 steps (*Pichia* 519) of an
+inoculated run, almost every step of a run without culture. The verification
+record is unchanged to the digit.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -252,7 +269,9 @@ taken for one:
 The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the frozen measurements of
 *E. coli* (F-02) and the controller states lost on reopening (F-12). Fixed
-so far in 3.1.0: F-07 (section 1.10) and F-04 (section 1.11). Each one that is fixed moves into
+so far in 3.1.0: F-07 (section 1.10), F-04 (section 1.11) and F-05 (section
+1.12). F-10 turned out not to be in the port (the false log line is not
+reproduced); what remains of it is a question of intent, see `FEHLER.md`. Each one that is fixed moves into
 this document with its version and its measured effect.
 
 ---

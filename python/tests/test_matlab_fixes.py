@@ -125,3 +125,55 @@ def test_each_ph_pump_is_held_by_its_own_limit(organism, project, direction):
         assert np.nanmax(idle[: state.idx + 1]) == 0.0
         flows.append(series)
     assert np.array_equal(flows[0], flows[1], equal_nan=True)
+
+
+# ------------------------------------- F-05: RQ patched in the wrong slot --
+
+
+def _with_matlab_rq(organism: str):
+    """The model with MATLAB's patch of the previous slot, for comparison."""
+    base = type(get_organism(organism))
+
+    class Original(base):
+        def _respiration_quotient(self, state, prev, i):
+            v, a = state.v, state.a
+            RQ_Z = v.xCO2[prev] / 100 * (1 - v.xOGin[prev]) - a.xCGin * (1 - v.xO2[prev] / 100)
+            RQ_N = v.xOGin[prev] * (1 - v.xCO2[prev] / 100) - v.xO2[prev] / 100 * (1 - a.xCGin)
+            v.RQ[i] = RQ_Z / RQ_N if RQ_N != 0 else 1.0
+            if v.RQ[prev] <= 0:
+                v.RQ[prev] = 0.0001
+
+    return Original()
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("inoculated", [True, False])
+def test_the_newest_rq_is_never_below_zero(organism, project, inoculated):
+    """Checked after every step, where the Variable Pool reads it."""
+    state, model = _state(
+        organism, project, f_Inoc=float(inoculated), f_InocStart=float(inoculated)
+    )
+    for _ in range(400):
+        run_steps(state, model, 1)
+        assert state.v.RQ[state.idx] > 0, state.idx
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("inoculated", [True, False])
+def test_the_rq_fix_changes_no_number_the_model_computes_with(organism, project, inoculated):
+    """Every series identical; RQ itself only in the newest slot."""
+    runs = []
+    for model in (get_organism(organism), _with_matlab_rq(organism)):
+        state, model = _state(
+            organism, project, model=model, f_Inoc=float(inoculated), f_InocStart=float(inoculated)
+        )
+        run_steps(state, model, 600)
+        runs.append(state.trimmed())
+    fixed, original = runs
+    patched = int(np.sum(original["RQ"] == 1e-4))
+    assert patched > 0, "the patch was exercised"
+    for name in fixed:
+        if name == "RQ":
+            continue
+        assert np.array_equal(fixed[name], original[name], equal_nan=True), name
+    assert np.array_equal(fixed["RQ"][:-1], original["RQ"][:-1])

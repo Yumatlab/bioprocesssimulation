@@ -729,10 +729,14 @@ class EscherichiaColi(OrganismModel):
         RQ_Z = v.xCO2[prev] / 100 * (1 - v.xOGin[prev]) - a.xCGin * (1 - v.xO2[prev] / 100)
         RQ_N = v.xOGin[prev] * (1 - v.xCO2[prev] / 100) - v.xO2[prev] / 100 * (1 - a.xCGin)
         v.RQ[i] = RQ_Z / RQ_N if RQ_N != 0 else 1.0
-        if v.RQ[prev] <= 0:
-            # The carbon balance divides by RQ; MATLAB patches the previous
-            # slot rather than the current one.
-            v.RQ[prev] = 0.0001
+        # F-05 (FEHLER.md), fixed in 3.1.0: the carbon balance divides by RQ,
+        # so a value <= 0 is replaced — in the step that computed it. MATLAB
+        # patched the *previous* slot instead: the computation read the same
+        # numbers (the only reader, _growth, runs after this and reads
+        # RQ[prev]), but the newest stored value stood at <= 0 until the next
+        # step overwrote it — what the Variable Pool, plots and a save showed.
+        if v.RQ[i] <= 0:
+            v.RQ[i] = 0.0001
 
     def _ph_iteration(self, state: SimulationState, prev: int, i: int) -> float:
         """Newton iteration for the pH of the liquid phase.

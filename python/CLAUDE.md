@@ -1281,6 +1281,13 @@ Zeile in `FEHLER.md` nach „Behoben".
 - **F-07** Antischaum: `inoc_occ` statt `ToI != 0`. Die beiden Umwege
   (`a.ToI = 1e-6` in `test_antifoam_reservoir.py` und in der PCS-Probe
   `test_pcs_specs._owned`) sind entfernt — sie gab es nur wegen des Fehlers.
+- **F-05** RQ wird im eigenen Schritt korrigiert. Vorher geprüft, dass die
+  Rechnung gleich bleibt: `_respiration_quotient` läuft vor `_growth`, dem
+  einzigen Leser, und der liest `RQ[prev]` — also denselben Wert, ob MATLAB
+  ihn eine Sekunde später oder wir ihn sofort korrigieren.
+- **F-10** stand falsch in der Liste: die Portierung schreibt die falsche
+  Logzeile gar nicht. Offen bleibt nur, ob `f_feed` beim Pulsstart auf 0
+  gehen soll — eine fachliche Frage an den Anwender.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
