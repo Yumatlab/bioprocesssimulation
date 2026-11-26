@@ -177,3 +177,110 @@ def test_the_rq_fix_changes_no_number_the_model_computes_with(organism, project,
             continue
         assert np.array_equal(fixed[name], original[name], equal_nan=True), name
     assert np.array_equal(fixed["RQ"][:-1], original["RQ"][:-1])
+
+
+# ---------------------------------- F-10: manual feed left on by a pulse --
+
+VARIABLES = {1: "cXL", 2: "cS1L", 61: "t"}
+OPERATOR_SYMBOLS = {1: ">=", 2: "<=", 3: ">", 4: "<", 5: "="}
+
+
+def _pulse_sequence(automaton_class=None):
+    """A short manual phase, a pulse of 0.02 h on reservoir 1, then manual."""
+    from biofermentation.control import (
+        EndCondition,
+        PhaseAutomaton,
+        PhaseStatus,
+        PhaseType,
+        StartCondition,
+    )
+    from biofermentation.db.models import Condition, Phase
+
+    def phase(process_id, typeID, hours, **kwargs):
+        return Phase(
+            processID=process_id,
+            projectID=1,
+            statusID=PhaseStatus.UPCOMING,
+            typeID=typeID,
+            name=f"Phase {process_id}",
+            start=Condition(typeID=StartCondition.PREVIOUS_ENDED),
+            end=Condition(typeID=EndCondition.TIMER, value=hours),
+            **kwargs,
+        )
+
+    phases = [
+        phase(1, PhaseType.MANUAL, 0.05),
+        phase(2, PhaseType.PULSE_FEED, 0.02, reservoirID=1),
+        phase(3, PhaseType.MANUAL, 1.0),
+    ]
+    cls = automaton_class or PhaseAutomaton
+    return cls(phases, variable_names=VARIABLES, operator_symbols=OPERATOR_SYMBOLS)
+
+
+def _with_matlab_pulse():
+    """The automaton as MATLAB has it: the log says f_feed goes to 0, it stays."""
+    from biofermentation.control import PhaseAutomaton
+
+    class Original(PhaseAutomaton):
+        def _pulse_feed(self, state, index):
+            before = state.p.f_feed
+            super()._pulse_feed(state, index)
+            state.p.f_feed = before
+
+    return _pulse_sequence(Original)
+
+
+def _manual_feed_run(automaton, f_feed):
+    state, model = _state(
+        "escherichia_coli",
+        716,
+        f_Inoc=1.0,
+        f_InocStart=1.0,
+        f_feed=f_feed,
+        Mode_feed=0.0,
+        R_feed=1.0,
+        FR1w=0.01,
+    )
+    run_steps(state, model, 200, phases=automaton)
+    return state
+
+
+def test_a_pulse_switches_the_manual_feed_off():
+    automaton = _pulse_sequence()
+    state = _manual_feed_run(automaton, 1.0)
+    pulse, after = automaton.phases[1], automaton.phases[2]
+    assert pulse.end.time is not None, "the pulse ran and ended"
+    assert state.p.f_feed == 0.0
+    t = np.asarray(state.v.t[: state.idx + 1])
+    feed = np.asarray(state.v.FR1[: state.idx + 1])
+    assert np.all(feed[1:][t[1:] < pulse.start.time] == pytest.approx(0.01)), "manual feed before"
+    assert np.all(feed[t > after.start.time + 0.002] == 0.0), "and none after the pulse"
+    assert any("f_feed changed from 1.0 to 0.0" in line for line in automaton.log)
+
+
+def test_with_matlab_the_manual_feed_came_back_after_the_pulse():
+    """The counter-check: the old behaviour, measured on the same run."""
+    automaton = _with_matlab_pulse()
+    state = _manual_feed_run(automaton, 1.0)
+    after = automaton.phases[2]
+    t = np.asarray(state.v.t[: state.idx + 1])
+    feed = np.asarray(state.v.FR1[: state.idx + 1])
+    assert state.p.f_feed == 1.0
+    assert np.all(feed[t > after.start.time + 0.002] == pytest.approx(0.01))
+
+
+def test_a_pulse_without_manual_feed_gives_the_old_numbers():
+    runs = [_manual_feed_run(a, 0.0) for a in (_pulse_sequence(), _with_matlab_pulse())]
+    assert np.nanmax(runs[0].v.FR1[: runs[0].idx + 1]) > 0, "the pulse did feed"
+    assert _identical(*runs)
+
+
+def test_during_the_pulse_the_switch_changes_nothing():
+    """The model reads f_feed only without a feed phase: up to the end of the
+    pulse the run with the manual feed on is the run with it off."""
+    automaton = _pulse_sequence()
+    on = _manual_feed_run(automaton, 1.0)
+    off = _manual_feed_run(_pulse_sequence(), 0.0)
+    end = int(np.searchsorted(np.asarray(on.v.t[: on.idx + 1]), automaton.phases[1].end.time))
+    t0 = int(np.searchsorted(np.asarray(on.v.t[: on.idx + 1]), automaton.phases[1].start.time))
+    assert np.array_equal(on.v.FR1[t0 + 1 : end], off.v.FR1[t0 + 1 : end])

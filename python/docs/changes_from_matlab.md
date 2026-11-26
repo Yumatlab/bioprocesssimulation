@@ -216,6 +216,24 @@ in 2 h, 57 steps (*E. coli* 716) and 139 steps (*Pichia* 519) of an
 inoculated run, almost every step of a run without culture. The verification
 record is unchanged to the digit.
 
+### 1.13 A pulse feed switches the manual feed off — 3.1.0 (F-10)
+
+**MATLAB:** when a pulse feed phase starts, the log says "f_feed changed from
+1 to 0", but the value is never assigned (`ParameterChangedFcn` only writes
+the log line). A manual feed that was on before the pulse came back by itself
+once the pulse had ended.
+**Now:** the manual feed is switched off when the pulse starts, and the log
+says so — only if it was on.
+**Why:** the log line states what was meant, and a log that reports a change
+that did not happen is wrong either way; of the two ways to make it true,
+this is the one the author of the original wrote down.
+**Effect (measured):** during the pulse none — the model reads `f_feed` only
+without a feed phase. After it: *E. coli* 716 with a manual feed of 0.01 l/h,
+a pulse of 0.02 h at 0.05 h, run to 0.11 h — 0.4 ml fed after the pulse with
+the old code, none now. Without a manual feed before the pulse the run is
+identical to the old code. The verification record is unchanged to the
+digit (its run has no pulse).
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -269,9 +287,8 @@ taken for one:
 The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the frozen measurements of
 *E. coli* (F-02) and the controller states lost on reopening (F-12). Fixed
-so far in 3.1.0: F-07 (section 1.10), F-04 (section 1.11) and F-05 (section
-1.12). F-10 turned out not to be in the port (the false log line is not
-reproduced); what remains of it is a question of intent, see `FEHLER.md`. Each one that is fixed moves into
+so far in 3.1.0: F-07 (section 1.10), F-04 (section 1.11), F-05 (section
+1.12) and F-10 (section 1.13). Each one that is fixed moves into
 this document with its version and its measured effect.
 
 ---

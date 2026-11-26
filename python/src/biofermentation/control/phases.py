@@ -357,13 +357,16 @@ class PhaseAutomaton:
         state.p.R_feed = self._reservoir(state, index)
         n = int(state.p.R_feed)
         rate = state.p[f"kR{n}"] * state.p[f"FR{n}max"]
-        # MATLAB logs f_feed as going from 1 to 0 here but never assigns it;
-        # ParameterChangedFcn only writes to the log. The assignment is left
-        # out here too, the false log line is not reproduced (FEHLER.md, F-10).
-        # f_feed does not matter during the pulse — the model reads it only
-        # without a feed phase — but it does afterwards: a manual feed that
-        # was on before the pulse carries on after it. Whether MATLAB meant to
-        # switch it off is the open question of F-10.
+        # F-10 (FEHLER.md), fixed in 3.1.0: MATLAB logs f_feed as going from
+        # 1 to 0 here but never assigns it. The log says what was meant — the
+        # manual feed off when a pulse starts — and now it happens. It does
+        # not matter during the pulse (the model reads f_feed only without a
+        # feed phase), but afterwards: a manual feed that was on before the
+        # pulse no longer starts up again by itself once the pulse is over.
+        if state.p.get("f_feed", 0) != 0:
+            old = state.p.f_feed
+            state.p.f_feed = 0.0
+            self._note(f"parameter f_feed changed from {old} to 0.0 (manual feed off)")
         self._note(f"pulse feed R{n}: FR = {rate:.3f} l/h")
 
     def _exponential_feed(self, state: SimulationState, index: int) -> None:

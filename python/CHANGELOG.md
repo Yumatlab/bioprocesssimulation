@@ -29,8 +29,9 @@ verified state before that is version 3.0.1.
 - **F-05** The respiratory quotient is corrected in the step that computed
   it, not one step later; the newest value is no longer shown at zero or
   below. The computation is unchanged to the bit.
-- **F-10** checked: the false log line of the pulse feed is not in the port;
-  whether the manual feed should be switched off at a pulse is open.
+- **F-10** A pulse feed switches the manual feed off when it starts, as
+  the original's log line said it did; before, a manual feed came back by
+  itself after the pulse.
 
 All leave the *E. coli* verification record of 3.0.1 unchanged to the digit.
 

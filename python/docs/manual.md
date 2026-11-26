@@ -250,7 +250,7 @@ status lamp.
 | **Manual** | nothing; the phase only waits for its end condition |
 | **Update Parameter Set** | the stored parameter values are applied |
 | **Exponential Feed** | the pump rate grows as `FR = FRj · e^(qXpX1w·(t−tj))` |
-| **Pulse Feed** | the pump runs at `FR1max · kR1` |
+| **Pulse Feed** | the pump runs at `FR1max · kR1`; a manual feed that was on is switched off and stays off after the pulse |
 | **Stop** | the run is halted |
 
 ### Conditions

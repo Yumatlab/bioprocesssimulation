@@ -1285,9 +1285,10 @@ Zeile in `FEHLER.md` nach „Behoben".
   Rechnung gleich bleibt: `_respiration_quotient` läuft vor `_growth`, dem
   einzigen Leser, und der liest `RQ[prev]` — also denselben Wert, ob MATLAB
   ihn eine Sekunde später oder wir ihn sofort korrigieren.
-- **F-10** stand falsch in der Liste: die Portierung schreibt die falsche
-  Logzeile gar nicht. Offen bleibt nur, ob `f_feed` beim Pulsstart auf 0
-  gehen soll — eine fachliche Frage an den Anwender.
+- **F-10** Pulsfeed schaltet den Handfeed aus (`f_feed` = 0 beim
+  Pulsstart, mit Logzeile), entschieden vom Anwender nach der MATLAB-Logzeile.
+  Die Gegenprobe ersetzt den Automaten durch eine Unterklasse, die `f_feed`
+  nach dem Pulsstart zurücksetzt.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
