@@ -75,10 +75,6 @@ class Lock(Condition):
     """
 
     owner: str = ""
-    #: True: outside the condition the model ignores the flag entirely, and
-    #: the tests check exactly that. False: the lock is a decision of the tab,
-    #: not a fact about the model — see the aeration valve.
-    complete: bool = True
 
 
 @dataclass(frozen=True)
@@ -269,11 +265,6 @@ HARVEST_MANUAL = Lock("p:Mode_harvest", (0,), owner="Liquid Weight")
 #: Air and oxygen: the pO2 controller sets both in Aeration and Gasmix.
 GAS_BY_HAND = Lock("p:Mode_pO2", (0, 1, 4), owner="pO2-Control")
 
-#: The main gas valve. In Aeration and Gasmix the model still reads it for N2
-#: and CO2, so this lock is a decision, not a fact (decision 7): a closed main
-#: valve there leaves FnG[i] NaN and xOGin at 0. See CLAUDE.md.
-AERATION_BY_HAND = Lock("p:Mode_pO2", (0, 1, 4), owner="pO2-Control", complete=False)
-
 #: The stirrer: pO2 control by agitation sets the speed itself.
 STIRRER_BY_HAND = Lock("p:Mode_pO2", (0, 2, 3, 4), owner="pO2-Control")
 
@@ -336,7 +327,10 @@ def pcs_spec(n_reservoirs: int) -> PcsSpec:
         # is not a controller taking over, so no lock; nothing flows before.
         ValveSpec("antifoam_pump", "f_antifoam", "Antifoam", "v:FT3", symbol="pump"),
         ValveSpec("harvest_valve", "f_harvest", "Harvest", "v:FH", (HARVEST_MANUAL,), "valve"),
-        ValveSpec("aeration_valve", "f_aeration", "Aeration", "v:FnG", (AERATION_BY_HAND,)),
+        # No lock: the main valve closes the gas in every pO2 mode (F-08,
+        # fixed in 3.1.0). Before, Aeration and Gasmix ignored it for air and
+        # oxygen, and the sheet took the valve away there (decision 7).
+        ValveSpec("aeration_valve", "f_aeration", "Aeration", "v:FnG"),
         ValveSpec("stirrer", "f_motor", "Stirrer", "v:NSt", (STIRRER_BY_HAND,), "motor"),
         ValveSpec("cooling_valve", "f_cooling", "Cooling", "a:mdotC", (TEMP_MANUAL,)),
         ValveSpec("heating_valve", "f_heating", "Heating", "a:mdotH", (TEMP_MANUAL,)),

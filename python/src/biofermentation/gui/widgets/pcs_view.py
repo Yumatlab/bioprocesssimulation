@@ -274,6 +274,8 @@ class PcsCanvas(QWidget):
                 points = self.route(pipe)
                 share = self.arrow_share(pipe, points)
                 draw_pipe(painter, points, pipe.medium, wanted, share, self.flow_travel)
+        for pipe in self.charged_pipes():
+            draw_pipe(painter, self.route(pipe), pipe.medium, True, head=False)
         for pipe, points, travel in self.standing_stretches():
             draw_pipe(painter, points, pipe.medium, True, travel=travel, head=False)
         painter.restore()
@@ -411,19 +413,41 @@ class PcsCanvas(QWidget):
     #: the valve's symbol.
     STANDING_GAP = 6.0
 
+    def charged_pipes(self) -> list:
+        """Lines into a junction that hold gas without flowing.
+
+        Their own valve is open, but nothing flows: the line on from the
+        junction is shut (the aeration valve). Drawn in the medium's colour,
+        without arrow, reading or moving dashes — gas standing in the line,
+        not a flow. Until 3.1.0 the model itself carried the last air flow
+        forward with the aeration valve shut (F-08), and the sheet showed it
+        as flowing.
+        """
+        junctions = {node.element for node in self.spec.nodes}
+        charged = []
+        for pipe in self.spec.pipes:
+            if self.live[pipe.element] or pipe.target not in junctions:
+                continue
+            valve = self.widgets.get(pipe.valve) if pipe.valve else None
+            if isinstance(valve, ValveButton) and valve.isChecked():
+                charged.append(pipe)
+        return charged
+
     def standing_stretches(self) -> list[tuple]:
         """Gas that reaches a closed valve: the stretch up to just before it.
 
-        With the aeration valve shut the gases still run into the manifold,
-        and the line on from there to the valve is full of gas too. Drawn live
-        up to STANDING_GAP before the valve — without arrow and reading, the
-        valve stops it. Only lines that start at a junction (the manifold),
-        not at a vessel: the harvest line behind its shut valve stays idle.
+        With the aeration valve shut, the gases whose valves are open fill the
+        manifold, and the line on from there to the valve is full of gas too.
+        Drawn live up to STANDING_GAP before the valve — without arrow and
+        reading, the valve stops it. Only lines that start at a junction (the
+        manifold), not at a vessel: the harvest line behind its shut valve
+        stays idle.
 
-        Returns (pipe, points, travel) with the dashes carried on from the
-        line that feeds it.
+        Returns (pipe, points, travel): the dashes carried on from a line
+        that flows into the junction, None when the gas only stands there.
         """
         junctions = {node.element for node in self.spec.nodes}
+        charged = self.charged_pipes()
         stretches = []
         for pipe in self.spec.pipes:
             if self.live[pipe.element] or pipe.valve is None or pipe.source not in junctions:
@@ -431,7 +455,7 @@ class PcsCanvas(QWidget):
             feeders = [
                 other
                 for other in self.spec.pipes
-                if other.target == pipe.source and self.live[other.element]
+                if other.target == pipe.source and (self.live[other.element] or other in charged)
             ]
             valve = self.widgets.get(pipe.valve)
             if not feeders or not isinstance(valve, ValveButton):
@@ -443,8 +467,12 @@ class PcsCanvas(QWidget):
             points = _until(self.route(pipe), stop)
             if len(points) < 2:
                 continue
-            fed = sum(math.dist(a, b) for a, b in pairwise(self.route(feeders[0])))
-            stretches.append((pipe, points, self.flow_travel - fed))
+            flowing = [other for other in feeders if self.live[other.element]]
+            travel = None
+            if flowing:
+                fed = sum(math.dist(a, b) for a, b in pairwise(self.route(flowing[0])))
+                travel = self.flow_travel - fed
+            stretches.append((pipe, points, travel))
         return stretches
 
     def lance_travel(self) -> float:

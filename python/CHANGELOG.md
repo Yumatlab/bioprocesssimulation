@@ -32,6 +32,10 @@ verified state before that is version 3.0.1.
 - **F-10** A pulse feed switches the manual feed off when it starts, as
   the original's log line said it did; before, a manual feed came back by
   itself after the pulse.
+- **F-08** The main gas switch shuts the gas in every pO2 mode; in
+  *aeration* and *gasmix* the controller's air and oxygen used to flow on.
+  The aeration valve on the PCS sheet is no longer locked in these modes, and
+  gas standing in front of the shut valve is drawn as standing, not flowing.
 
 All leave the *E. coli* verification record of 3.0.1 unchanged to the digit.
 

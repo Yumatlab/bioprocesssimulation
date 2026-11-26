@@ -1289,6 +1289,17 @@ Zeile in `FEHLER.md` nach „Behoben".
   Pulsstart, mit Logzeile), entschieden vom Anwender nach der MATLAB-Logzeile.
   Die Gegenprobe ersetzt den Automaten durch eine Unterklasse, die `f_feed`
   nach dem Pulsstart zurücksetzt.
+- **F-08** Hauptschalter `f_aeration` schließt das Gas in jedem pO2-Modus
+  (`_aeration` beider Modelle prüft ihn zuerst). Die Sperre des
+  Begasungsventils im PCS-Tab (Entscheidung 7) und `Lock.complete` sind
+  weg. **Folge fürs Fließbild:** die stehende Gassäule vor dem geschlossenen
+  Ventil hing am Fehler — die Luftleitung galt als fließend, weil `FnAIR`
+  fortgeschrieben wurde. Jetzt `PcsCanvas.charged_pipes()`: Leitung in einen
+  Knoten mit offenem eigenem Ventil und ohne Fluss = stehendes Gas, ohne
+  Pfeil, Wert und laufende Striche. Gemessen: pO2 während der Pause
+  bitgleich (die Bilanz sah schon `xOGin` = 0); OTR wird nicht negativ, es
+  wurde also nichts „gestrippt" — die erste Fassung des Kommentars
+  behauptete das und ist korrigiert.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
@@ -1379,7 +1390,7 @@ den Befunden.
 | Feed | `f_feed`, `R_feed` | kein Exponential-/Pulsfeed und `Mode_pO2 != 4` | 325–326 | 350–351 | `v.FR{n}` |
 | Ernte | `f_harvest` | `Mode_harvest != 1` | 532 | 562 | `v.FH` |
 | Antischaum | `f_antifoam` | `a.ToI != 0` — nie bei Beimpfung zur Zeit 0 (Phase 2) | 537 | 566 | keine Flussreihe |
-| Begasung | `f_aeration` | `Mode_pO2` 0, 1, 4: ganz; 2, 3: nur N2/CO2 | 368, 476 | 395, 519 | `v.FnG` |
+| Begasung | `f_aeration` | jeder Modus (bis 3.0.1 in 2, 3 nur N2/CO2, F-08) | 368, 476 | 395, 519 | `v.FnG` |
 | Luft | `f_air` | `Mode_pO2` nicht 2/3 und `f_aeration == 1` | 477 | 520 | `v.FnAIR` |
 | Sauerstoff | `f_O2` | `Mode_pO2` nicht 2/3 und `f_aeration == 1` | 499 | 521 | `v.FnO2` |
 | Stickstoff | `f_N2` | `f_aeration == 1`, jeder Modus | 369 | 396 | `v.FnN2` |
@@ -1408,7 +1419,8 @@ Füllstände werden in `_volume` geschrieben: E. coli 696–697 (`VL`, `VR1`,
   Schritt rechnet den Sauerstoffeintrag dann mit `xOGin = 0` bei
   weiterlaufendem `FnG`. Gelesen, nicht gemessen; außerhalb des verifizierten
   Fensters (`Mode_pO2 = 1`). Das Modell bleibt, wie es ist; der PCS-Tab sperrt
-  das Begasungsventil in 2/3 (Entscheidung 7).
+  das Begasungsventil in 2/3 (Entscheidung 7). **Seit 3.1.0 behoben (F-08),
+  Sperre entfallen.**
 - **Feed hängt an `a`, nicht nur an `p`.** Exponential- und Pulsfeed setzt der
   Phasenautomat über `a.switch_exp`/`a.switch_pulse` (`control/phases.py`
   345, 356; zurückgesetzt 283–284, 310–311). Solange einer davon steht, liest
@@ -1434,7 +1446,8 @@ Füllstände werden in `_volume` geschrieben: E. coli 696–697 (`VL`, `VR1`,
 Feed-Panel; das Fließbild zeigt sie an. 4. Antischaum- und Erntegefäß ohne
 Füllstand. 5. Ventilklick schaltet sofort. 6. Beimpfung bleibt der vorhandene
 Knopf. 7. Begasungsventil in `Mode_pO2` 2/3 gesperrt, Tooltip nennt den
-pO2-Regler.
+pO2-Regler — **seit 3.1.0 aufgehoben** (F-08: der Hauptschalter wirkt jetzt in
+jedem Modus).
 
 ### Regeln
 
@@ -1458,11 +1471,12 @@ Neu: `gui/pcs_specs.py`, `gui/pcs_layout.py`, `resources/layouts/pcs.yaml`,
   `panel_layout.py` neben `panel_specs.py`.
 - **Quellen tragen ihren Behälter:** `"p:Mode_pH"`, `"v:FT1"`, `"a:mdotC"`.
   Bedingungen lesen nur `p` und `a` (`read()`), Flüsse und Füllstände `v` und `a`.
-- **`Lock(source, values, owner, complete=True)`:** das Ventil gehört dem
+- **`Lock(source, values, owner)`:** das Ventil gehört dem
   Bediener nur, solange der Wert in `values` liegt; sonst nennt
-  `ValveSpec.locked_by(p, a)` den `owner` für den Tooltip. `complete=False`
-  heißt: Sperre ist eine Entscheidung des Tabs, das Modell läse das Flag noch
-  (nur die Begasung, Entscheidung 7).
+  `ValveSpec.locked_by(p, a)` den `owner` für den Tooltip. Bis 3.1.0 gab es
+  `complete=False` für eine Sperre, die nur Entscheidung des Tabs war (nur
+  die Begasung, Entscheidung 7); mit F-08 entfallen — jede Sperre ist jetzt
+  eine Tatsache über das Modell und wird am Verhalten geprüft.
 - **Die Modusbedingung steht zweimal, ein Test hält sie zusammen.** Abweichung
   vom Plan: die sechs Panel-Flags lesen ihre Bedingung nicht aus den
   `SwitchSpec`s, weil `panel_specs.py` Qt lädt.
@@ -1811,6 +1825,8 @@ Abnahme: ganze Suite grün (804 bestanden, 1 übersprungen, 1 xfail).
   **Befund dabei:** mit `f_aeration = 0` zeigt die Luftleitung weiter
   7,5 l/min — `FnAIR` wird nicht neu geschrieben und von `carry_forward`
   fortgeschrieben. Das ist das Modell, nicht das Fließbild; nicht geändert.
+  **Seit 3.1.0 (F-08) fließt dort nichts mehr**; die stehende Gassäule kommt
+  aus `charged_pipes()` (offenes eigenes Ventil, kein Fluss).
 - **Heizung von Hand** (`PipeSpec.instead`, `Substitute`): das Modell heizt im
   Handbetrieb elektrisch (`PH = PHmax` bei `f_heating = 1`) und schreibt
   kein `mdotH`. Die Heizleitung ist dann aktiv und zeigt die Leistung

@@ -250,7 +250,7 @@ def test_a_condition_reads_only_p_and_a():
 def test_a_locked_valve_cannot_change_the_run(organism, project):
     """Outside its lock the flag must not reach the run — bit for bit.
 
-    Each complete lock is broken in turn, with the valve's other locks left
+    Each lock is broken in turn, with the valve's other locks left
     open, and the run is made twice: flag 0 and flag 1. Same run, or the lock
     claims a controller owns a flow it does not. A flag several valves share
     is checked on the valve's own line only.
@@ -261,8 +261,6 @@ def test_a_locked_valve_cannot_change_the_run(organism, project):
     checked = 0
     for valve in spec.valves:
         for lock in valve.locks:
-            if not lock.complete:
-                continue
             for value in _locked_values(lock, n_reservoirs):
                 setting = {**_owned(valve), lock.source: value}
                 closed = _run(organism, project, {**setting, f"p:{valve.parameter}": 0.0})
@@ -305,7 +303,6 @@ def test_a_valve_is_locked_exactly_where_its_flag_cannot_act(organism, project):
 
     The two tests above catch a lock that is too strict. This one also catches
     a lock that is missing a mode — a valve offered where the model ignores it.
-    Incomplete locks (decision, not fact) are skipped where they lock.
     """
     spec = _spec_for(organism)
     flags = [valve.parameter for valve in spec.valves]
@@ -320,27 +317,24 @@ def test_a_valve_is_locked_exactly_where_its_flag_cannot_act(organism, project):
                     container, _, key = name.partition(":")
                     (p if container == "p" else a)[key] = number
                 owner = valve.locked_by(p, a)
-                if owner is not None:
-                    lock = next(lock for lock in valve.locks if lock.owner == owner)
-                    if not lock.complete:
-                        continue
                 acts = _flag_acts(organism, project, valve, setting, shared)
                 assert acts == (owner is None), f"{valve.element} at {mode} = {value}"
 
 
 @pytest.mark.parametrize(("organism", "project"), ORGANISMS)
-def test_the_aeration_lock_is_a_decision_not_a_fact(organism, project):
-    """In Aeration and Gasmix the main valve still changes the run.
+def test_the_aeration_valve_belongs_to_the_operator_in_every_mode(organism, project):
+    """F-08: the main valve shuts the gas in every pO2 mode, so it has no lock.
 
-    That is why its lock is marked incomplete: the tab takes the valve away
-    there (decision 7), but the model would read it. If this ever fails, the
-    model changed and the lock can become complete.
+    Until 3.1.0 Aeration and Gasmix ignored it for air and oxygen, and the
+    sheet took it away there (decision 7). The test above checks that the
+    flag acts in every mode; this one that nothing is left flowing.
     """
-    for mode in (2, 3):
-        setting = {"p:Mode_pO2": mode}
-        closed = _run(organism, project, {**setting, "p:f_aeration": 0.0})
-        opened = _run(organism, project, {**setting, "p:f_aeration": 1.0})
-        assert not _same_run(closed, opened), mode
+    valve = next(v for v in _spec_for(organism).valves if v.element == "aeration_valve")
+    assert valve.locks == ()
+    for mode in (0, 1, 2, 3, 4):
+        closed = _run(organism, project, {"p:Mode_pO2": mode, "p:f_aeration": 0.0})
+        for name in ("FnG", "FnAIR", "FnO2", "FnN2", "FnCO2"):
+            assert np.nanmax(np.abs(closed[name][1:])) == 0.0, (mode, name)
 
 
 def test_the_panel_switches_carry_the_same_conditions():

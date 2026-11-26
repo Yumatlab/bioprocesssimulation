@@ -473,35 +473,45 @@ class EscherichiaColi(OrganismModel):
     def _aeration(self, state: SimulationState, prev: int, i: int) -> None:
         """Aeration rate when pO2 control does not already set it [l/min]."""
         p, v = state.p, state.v
+        if p.f_aeration != 1:
+            # F-08 (FEHLER.md), fixed in 3.1.0: the main gas switch closes the
+            # line in every mode. MATLAB returned here in Mode_pO2 2 and 3
+            # before looking at it, so the controller's air and oxygen went on
+            # flowing with the switch off, next to NaN for N2/CO2 (the only
+            # lines the switch did reach) that set xOGin to 0: the record
+            # showed a gas stream with no oxygen in it and a kLa computed
+            # from it. In the other modes the total went to 0 but air and
+            # oxygen kept their last values by carry_forward. Now nothing
+            # flows in any mode, and every line says so. The controller still
+            # computes in 2 and 3, as it does at any of its stops.
+            v.FnAIR[i] = v.FnO2[i] = v.FnN2[i] = v.FnCO2[i] = v.FnG[i] = 0.0
+            return
         if p.Mode_pO2 in (2, 3):
             return
-        if p.f_aeration == 1:
-            v.FnAIR[i] = p.FnAIRw if p.f_air == 1 else 0.0
-            # Corrected, not reproduced. The source has two blocks of the same
-            # shape here, and the second carries the variable of the first:
-            #
-            #     if app.p.f_O2 == 1
-            #         app.v.FnO2(idx) = app.p.FnO2w;
-            #     else
-            #         app.v.FnAIR(idx) = 0;      % should be FnO2
-            #     end
-            #
-            # Switching pure oxygen off therefore switched the *air* off, and
-            # left FnO2 unwritten — a preallocation NaN, which poisons the sum
-            # below, so carry_forward hands both FnO2 and the total the values
-            # of the step before. The total then freezes at whatever it was:
-            # measured, FnAIR = 0 and FnO2 = 0 next to FnG = 7.5 l/min, a gas
-            # stream no component feeds, and pO2 falls to zero while the
-            # window reports the reactor as aerated.
-            #
-            # The Pichia source has this line right. f_O2 is a cyclic flag and
-            # can be switched during a run, but the reference run never leaves
-            # it — project 716 has f_O2 = 1 — so the verified window is
-            # untouched. See CLAUDE.md.
-            v.FnO2[i] = p.FnO2w if p.f_O2 == 1 else 0.0
-            v.FnG[i] = v.FnAIR[i] + v.FnO2[i] + v.FnN2[i] + v.FnCO2[i]
-        else:
-            v.FnG[i] = 0.0
+        v.FnAIR[i] = p.FnAIRw if p.f_air == 1 else 0.0
+        # Corrected, not reproduced. The source has two blocks of the same
+        # shape here, and the second carries the variable of the first:
+        #
+        #     if app.p.f_O2 == 1
+        #         app.v.FnO2(idx) = app.p.FnO2w;
+        #     else
+        #         app.v.FnAIR(idx) = 0;      % should be FnO2
+        #     end
+        #
+        # Switching pure oxygen off therefore switched the *air* off, and
+        # left FnO2 unwritten — a preallocation NaN, which poisons the sum
+        # below, so carry_forward hands both FnO2 and the total the values
+        # of the step before. The total then freezes at whatever it was:
+        # measured, FnAIR = 0 and FnO2 = 0 next to FnG = 7.5 l/min, a gas
+        # stream no component feeds, and pO2 falls to zero while the
+        # window reports the reactor as aerated.
+        #
+        # The Pichia source has this line right. f_O2 is a cyclic flag and
+        # can be switched during a run, but the reference run never leaves
+        # it — project 716 has f_O2 = 1 — so the verified window is
+        # untouched. See CLAUDE.md.
+        v.FnO2[i] = p.FnO2w if p.f_O2 == 1 else 0.0
+        v.FnG[i] = v.FnAIR[i] + v.FnO2[i] + v.FnN2[i] + v.FnCO2[i]
 
     # ------------------------------------------------ liquid weight --
 

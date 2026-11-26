@@ -234,6 +234,34 @@ the old code, none now. Without a manual feed before the pulse the run is
 identical to the old code. The verification record is unchanged to the
 digit (its run has no pulse).
 
+### 1.14 The main gas switch shuts the gas in every pO2 mode — 3.1.0 (F-08)
+
+**MATLAB:** in pO2 modes *aeration* and *gasmix* the aeration routine
+returned before it looked at the main switch `f_aeration`. The controller
+went on writing air and oxygen, and the switch reached only nitrogen and
+CO2 — which it left unwritten, so the total became NaN, the inlet oxygen
+fraction `xOGin` fell to 0 and `carry_forward` put the controller's total
+back. In the other modes the total went to 0, but air and oxygen kept their
+last values the same way.
+**Now:** with the main switch off every gas line is 0 in every mode. The
+controller still computes in *aeration* and *gasmix*, as it does whenever its
+output sits at a stop.
+**Why:** a switch that shuts the gas in three modes and not in two is not a
+switch, and the record showed gas flowing — with a kLa computed from it —
+that carried no oxygen. The PCS tab had to lock the valve in these two modes
+for that reason; the lock is gone.
+**Effect (measured):** 300 steps with gas, then 100 with the switch off
+(*E. coli* 716, *Pichia* 519). Before, in *aeration*/*gasmix*: *E. coli*
+15.8/6.0 l/min recorded, kLa 111/70 h⁻¹; *Pichia* 6.0 l/min, kLa 376 h⁻¹ —
+now 0 l/min and the 2.5 h⁻¹ of the surface, as in every other mode. pO2
+while the gas is off is the same to the digit: the oxygen balance saw
+`xOGin` = 0 before too. What changes is the step after switching back on —
+kLa is computed from the previous step's gas flow, which is now 0, so the
+gas acts one step later, as it always did in the other modes. With the gas
+on, every mode computes the same numbers as before; with it off in modes 0,
+1 and 4 only the recorded component flows change. The verification record is
+unchanged to the digit.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -288,7 +316,7 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the frozen measurements of
 *E. coli* (F-02) and the controller states lost on reopening (F-12). Fixed
 so far in 3.1.0: F-07 (section 1.10), F-04 (section 1.11), F-05 (section
-1.12) and F-10 (section 1.13). Each one that is fixed moves into
+1.12), F-10 (section 1.13) and F-08 (section 1.14). Each one that is fixed moves into
 this document with its version and its measured effect.
 
 ---

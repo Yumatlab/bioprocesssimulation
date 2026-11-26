@@ -381,13 +381,15 @@ exact after a project has been saved with a coarser resolution and reopened.
   flows, and the heating line shows the electrical power instead
   ("10 000 W") while the heating is switched on. Cooling water by hand shows
   its flow from the next computed step on — a paused process computes none.
-- With the aeration valve shut, the gases still reach the manifold; the line
-  from there is drawn full of gas up to just before the valve, without an
-  arrow, because nothing passes it.
+- With the aeration valve shut, no gas flows in any pO2 mode. The gas lines
+  whose valves are open stand full of gas up to the manifold, and the line
+  from there up to just before the aeration valve too — drawn in the gas
+  colour, without arrow, reading or moving dashes, because nothing passes.
 - After reopening a project, cooling and heating show no flow until the first
   step has been computed — they are not stored.
-- In pO2 modes *gasmix* and *aeration* the main aeration valve is locked: the
-  pO2 controller owns the gas.
+- The main aeration valve is yours in every pO2 mode. In *gasmix* and
+  *aeration* the controller sets air and oxygen; shutting the main valve
+  stops both (before 3.1.0 it did not, and the valve was locked there).
 
 The arrangement is a text file like the panel layout: **Settings → PCS
 layout…** creates `pcs.yaml` next to the database and opens it. Positions are

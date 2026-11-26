@@ -965,9 +965,13 @@ def test_gas_in_front_of_a_shut_aeration_valve_stops_just_before_it(coli):
     _run(coli)
     canvas = _shown(coli)
     _aeration_shut(coli)
-    assert canvas.live["air_line"] and not canvas.live["aeration_line"]
+    # F-08: nothing flows with the aeration valve shut, not even the air the
+    # model used to carry forward; the gas stands in the lines.
+    assert not canvas.live["air_line"] and not canvas.live["aeration_line"]
+    assert "air_line" in [pipe.element for pipe in canvas.charged_pipes()]
     stretches = canvas.standing_stretches()
     assert [pipe.element for pipe, _, _ in stretches] == ["aeration_line"]
+    assert stretches[0][2] is None, "standing gas does not move"
     _, points, _ = stretches[0]
     valve = canvas.widgets["aeration_valve"]
     symbol = valve.symbol_rect().translated(valve.x(), valve.y())
@@ -993,7 +997,8 @@ def test_nothing_stands_when_no_gas_comes(coli):
     state.p.update(f_air=0.0, f_O2=0.0, f_N2=0.0, f_CO2=0.0, f_aeration=0.0)
     for name in ("FnAIR", "FnO2", "FnN2", "FnCO2"):
         state.v[name][state.idx] = 0.0
-    coli.pcs_view.refresh(state)
+    coli.pcs_view.load(state)
+    assert canvas.charged_pipes() == []
     assert canvas.standing_stretches() == []
     coli.close()
 

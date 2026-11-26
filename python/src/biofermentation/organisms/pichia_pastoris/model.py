@@ -516,24 +516,34 @@ class PichiaPastoris(OrganismModel):
 
     def _aeration(self, state: SimulationState, prev: int, i: int) -> None:
         p, v = state.p, state.v
+        if p.f_aeration != 1:
+            # F-08 (FEHLER.md), fixed in 3.1.0: the main gas switch closes the
+            # line in every mode. MATLAB returned here in Mode_pO2 2 and 3
+            # before looking at it, so the controller's air and oxygen went on
+            # flowing with the switch off, next to NaN for N2/CO2 (the only
+            # lines the switch did reach) that set xOGin to 0: the record
+            # showed a gas stream with no oxygen in it and a kLa computed
+            # from it. In the other modes the total went to 0 but air and
+            # oxygen kept their last values by carry_forward. Now nothing
+            # flows in any mode, and every line says so. The controller still
+            # computes in 2 and 3, as it does at any of its stops.
+            v.FnAIR[i] = v.FnO2[i] = v.FnN2[i] = v.FnCO2[i] = v.FnG[i] = 0.0
+            return
         if p.Mode_pO2 in (2, 3):
             return
-        if p.f_aeration == 1:
-            v.FnAIR[i] = p.FnAIRw if p.f_air == 1 else 0.0
-            v.FnO2[i] = p.FnO2w if p.f_O2 == 1 else 0.0
-            # Corrected: summed from this step, not the one before.
-            #
-            # The Pichia source writes previdx at all three places where it
-            # totals the gas — here and in both pO2 control branches — while
-            # the E. coli source, the one the verification rests on, writes
-            # idx at all three. xOGin divides this total using the current
-            # component flows, so summing the previous ones puts a mixture in
-            # the balance that was never fed: measured, xOGin dropped to 0.079
-            # where nothing but air and oxygen were flowing and 0.209 is the
-            # floor.
-            v.FnG[i] = v.FnAIR[i] + v.FnO2[i] + v.FnN2[i] + v.FnCO2[i]
-        else:
-            v.FnG[i] = 0.0
+        v.FnAIR[i] = p.FnAIRw if p.f_air == 1 else 0.0
+        v.FnO2[i] = p.FnO2w if p.f_O2 == 1 else 0.0
+        # Corrected: summed from this step, not the one before.
+        #
+        # The Pichia source writes previdx at all three places where it
+        # totals the gas — here and in both pO2 control branches — while
+        # the E. coli source, the one the verification rests on, writes
+        # idx at all three. xOGin divides this total using the current
+        # component flows, so summing the previous ones puts a mixture in
+        # the balance that was never fed: measured, xOGin dropped to 0.079
+        # where nothing but air and oxygen were flowing and 0.209 is the
+        # floor.
+        v.FnG[i] = v.FnAIR[i] + v.FnO2[i] + v.FnN2[i] + v.FnCO2[i]
 
     def _liquid_weight(self, state: SimulationState, prev: int, i: int) -> None:
         p, v, a = state.p, state.v, state.a

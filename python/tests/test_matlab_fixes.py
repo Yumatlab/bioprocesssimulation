@@ -284,3 +284,92 @@ def test_during_the_pulse_the_switch_changes_nothing():
     end = int(np.searchsorted(np.asarray(on.v.t[: on.idx + 1]), automaton.phases[1].end.time))
     t0 = int(np.searchsorted(np.asarray(on.v.t[: on.idx + 1]), automaton.phases[1].start.time))
     assert np.array_equal(on.v.FR1[t0 + 1 : end], off.v.FR1[t0 + 1 : end])
+
+
+# ------------------------- F-08: the main gas switch in Aeration and Gasmix --
+
+GAS = ("FnG", "FnAIR", "FnO2", "FnN2", "FnCO2")
+
+
+def _with_matlab_aeration(organism: str):
+    """The model with MATLAB's aeration: Mode_pO2 2 and 3 return first."""
+    base = type(get_organism(organism))
+
+    class Original(base):
+        def _aeration(self, state, prev, i):
+            p, v = state.p, state.v
+            if p.Mode_pO2 in (2, 3):
+                return
+            if p.f_aeration == 1:
+                v.FnAIR[i] = p.FnAIRw if p.f_air == 1 else 0.0
+                v.FnO2[i] = p.FnO2w if p.f_O2 == 1 else 0.0
+                v.FnG[i] = v.FnAIR[i] + v.FnO2[i] + v.FnN2[i] + v.FnCO2[i]
+            else:
+                v.FnG[i] = 0.0
+
+    return Original()
+
+
+def _gas_switched_off(organism, project, mode, model=None):
+    """300 steps with gas, then 100 with the main switch off."""
+    state, model = _state(
+        organism, project, model=model, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=float(mode)
+    )
+    run_steps(state, model, 300)
+    switched = state.idx
+    state.p.f_aeration = 0.0
+    run_steps(state, model, 100)
+    return state, switched
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("mode", [2, 3])
+def test_the_main_switch_shuts_the_gas_in_aeration_and_gasmix(organism, project, mode):
+    """MATLAB let the controller's air and oxygen flow on with the switch off."""
+    state, switched = _gas_switched_off(organism, project, mode)
+    after = slice(switched + 1, state.idx + 1)
+    for name in GAS:
+        assert np.all(np.asarray(state.v[name][after]) == 0.0), name
+    # With no gas the pO2 mode no longer matters to the oxygen transfer: the
+    # run without gas in manual mode has the same kLa from the step after.
+    manual, _ = _gas_switched_off(organism, project, 0)
+    later = slice(switched + 2, state.idx + 1)
+    assert np.allclose(state.v.kLa[later], manual.v.kLa[later], rtol=1e-12)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("mode", [2, 3])
+def test_with_matlab_the_gas_flowed_on(organism, project, mode):
+    """The counter-check, on the same run."""
+    state, switched = _gas_switched_off(organism, project, mode, _with_matlab_aeration(organism))
+    after = slice(switched + 1, state.idx + 1)
+    assert np.nanmax(state.v.FnG[after]) > 0
+    assert np.all(np.asarray(state.v.xOGin[after]) == 0.0), "and carried no oxygen"
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("mode", [0, 1, 2, 3, 4])
+def test_with_the_gas_on_every_mode_gives_the_old_numbers(organism, project, mode):
+    runs = []
+    for model in (get_organism(organism), _with_matlab_aeration(organism)):
+        state, model = _state(
+            organism, project, model=model, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=float(mode)
+        )
+        run_steps(state, model, 300)
+        runs.append(state)
+    assert _identical(*runs)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+@pytest.mark.parametrize("mode", [0, 1, 4])
+def test_with_the_gas_off_elsewhere_only_the_shown_flows_change(organism, project, mode):
+    """Modes 0, 1, 4 always shut the total; air and oxygen were carried on."""
+    fixed, switched = _gas_switched_off(organism, project, mode)
+    old, _ = _gas_switched_off(organism, project, mode, _with_matlab_aeration(organism))
+    a, b = fixed.trimmed(), old.trimmed()
+    for name in a:
+        if name in GAS:
+            continue
+        assert np.array_equal(a[name], b[name], equal_nan=True), name
+    assert np.nanmax(b["FnAIR"][switched + 1 :]) > 0, "MATLAB showed air flowing"
+    assert np.all(a["FnAIR"][switched + 1 :] == 0.0)
