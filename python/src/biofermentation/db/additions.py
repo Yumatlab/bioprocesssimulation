@@ -358,3 +358,48 @@ def complete_variable_handling(db_path: Path | str, *, dry_run: bool = True) -> 
     if violations:
         raise RuntimeError(f"completing the variables left foreign key violations: {violations}")
     return report
+
+
+# -------------------------------------------------- labels that misled --
+#
+# F-17 in FEHLER.md (fixed in 3.1.0). AAF was labelled "added antifoam" in
+# litres. It is the antifoam *activity*, dimensionless: it lowers kLa by the
+# factor (1 - AAF) and speeds up the decay of foam as AAF/tauF0 [1/h] — both
+# only make sense for a pure number — and it decays as the cells adsorb it,
+# dAAF/dt = -cXL/KAF·AAF + AAFin. The dosing term AAFtast·VAF^(TON/Ttast) is
+# the model's assumption that each further addition acts less ("Activity
+# decline due to antifoam addition", VAF = 0.975), not an emptying reservoir;
+# the reservoir's volume is VT3 since 16.11.2026.
+
+VARIABLE_LABELS = {
+    "AAF": {
+        "longtex": "antifoam activity",
+        "unit": "-",
+        "tex_unit": "-",
+        "description": "Antifoam activity, dimensionless; lowers kLa by the factor (1 - AAF)",
+    },
+}
+
+
+def correct_variable_labels(db_path: Path | str, *, dry_run: bool = True) -> dict:
+    """Give variables the label and unit of what they are. Idempotent."""
+    report = {"corrected": [], "applied": not dry_run}
+    with get_connection(db_path, readonly=True) as conn:
+        for name, label in VARIABLE_LABELS.items():
+            row = conn.execute(
+                "SELECT longtex, unit, tex_unit, description FROM variableTab WHERE name = ?",
+                (name,),
+            ).fetchone()
+            if row is not None and any(row[key] != value for key, value in label.items()):
+                report["corrected"].append(name)
+    if dry_run or not report["corrected"]:
+        return report
+    with get_connection(db_path) as conn:
+        for name in report["corrected"]:
+            label = VARIABLE_LABELS[name]
+            conn.execute(
+                "UPDATE variableTab SET longtex = ?, unit = ?, tex_unit = ?, description = ?"
+                " WHERE name = ?",
+                (label["longtex"], label["unit"], label["tex_unit"], label["description"], name),
+            )
+    return report

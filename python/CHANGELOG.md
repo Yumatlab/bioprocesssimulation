@@ -88,7 +88,11 @@ verified state before that is version 3.0.1.
   maximum. Projects without a recorded run are corrected at start, with a
   copy first; recorded ones keep their value.
 
-These sixteen leave the *E. coli* verification record of 3.0.1 unchanged to
+- **F-17** `AAF` is labelled as what it is: the antifoam activity,
+  dimensionless — not "added antifoam" in litres. Plot, data table, export
+  and Variable Pool; nothing computed changes.
+
+These seventeen leave the *E. coli* verification record of 3.0.1 unchanged to
 the digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

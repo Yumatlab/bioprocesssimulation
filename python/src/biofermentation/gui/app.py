@@ -19,7 +19,7 @@ from ..control import PhaseAutomaton
 from ..core.runner import DEFAULT_DT, load_project_state
 from ..core.simulation_runner import SimulationRunner
 from ..db import ensure_columns, ensure_indexes, ensure_template_tables, load_phases
-from ..db.additions import complete_variable_handling
+from ..db.additions import complete_variable_handling, correct_variable_labels
 from ..db.connection import backup_database
 from ..db.migrate import fix_start_operator_reference
 from ..db.repair import (
@@ -166,6 +166,9 @@ def _complete_variables(db_path) -> dict:
     steps it never stops the application from opening.
     """
     try:
+        # And the label of AAF, which was "added antifoam [l]" (F-17).
+        if correct_variable_labels(db_path)["corrected"]:
+            correct_variable_labels(db_path, dry_run=False)
         if not any(
             complete_variable_handling(db_path)[key]
             for key in ("variables", "assigned", "unassigned")

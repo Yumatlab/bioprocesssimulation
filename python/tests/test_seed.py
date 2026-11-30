@@ -109,7 +109,9 @@ def test_shipped_csvs_match_the_template(tmp_path: Path):
 
 
 def test_null_and_empty_string_survive_the_round_trip(empty_db: Path):
-    """variableTab.description holds 61 empty strings and 3 NULLs.
+    """variableTab.description holds 60 empty strings and 3 NULLs.
+
+    61 until F-17 gave AAF a description.
 
     Plain CSV cannot tell the two apart, which is what the \\N marker is for.
     """
@@ -121,4 +123,4 @@ def test_null_and_empty_string_survive_the_round_trip(empty_db: Path):
         null = conn.execute(
             "SELECT COUNT(*) FROM variableTab WHERE description IS NULL"
         ).fetchone()[0]
-    assert (empty, null) == (61, 3)
+    assert (empty, null) == (60, 3)

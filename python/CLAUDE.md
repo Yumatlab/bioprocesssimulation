@@ -1430,6 +1430,13 @@ Zeile in `FEHLER.md` nach „Behoben".
   **einer** Kopie; der Bericht trägt `liquid_weight_projects`, das Öffnen
   eines solchen Projekts schreibt `corrected_liquid_weight_note()` ins Log.
   Referenz-CSVs behalten 14 (Beleg des MATLAB-Laufs).
+- **F-17** `AAF` umbeschriftet, aus den Formeln begründet (kLa·(1 − AAF),
+  `AAF/tauF0` in 1/h). `VAF^(TON/Ttast)` bleibt: Modellannahme „jede Zugabe
+  wirkt schwächer", keine Vorlage. `additions.VARIABLE_LABELS` +
+  `correct_variable_labels`, beim Start im selben Schritt wie F-13. Im
+  Variable Pool an der Stelle des Originals (Gruppe „Liquid Volume")
+  belassen, nur die Beschriftung „AF activity [-]". `test_seed` zählt jetzt
+  60 leere Beschreibungen statt 61.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
@@ -2037,7 +2044,8 @@ Zu wissen: in den Vorlageprojekten ist `LWw = 14 kg` bei `VLmax = 11 l` und
 
 Das Original kennt kein Antischaum-Volumen: `AAF` ist trotz der Beschriftung
 „added antifoam [l]" eine Wirkgröße, die abklingt und den kLa mindert; die
-Dosierung hat keine Pumpenrate, `VAF` ist dimensionslos. Vom Autor gewünscht
+Dosierung hat keine Pumpenrate, `VAF` ist dimensionslos. (Beschriftung seit
+3.1.0 „antifoam activity [−]", F-17.) Vom Autor gewünscht
 und nach Säure/Lauge (T1, T2) benannt:
 
 | Name | Art | Bedeutung | Vorgabe |

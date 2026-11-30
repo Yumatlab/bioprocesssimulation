@@ -486,6 +486,7 @@ do not read the setpoint.
 | Running and completed phases | 3.0.0 | could be edited after they had been applied | locked: a change would describe a process that did not take place |
 | y-axes with a negative part | 3.0.1 | ticks on multiples of the step, so a scale from −0.1 to 0.5 had its ticks 40 px off all others | zero on a tick and round steps (µ: −0.125 … 0.5); the scales can be read across again |
 | Tick labels | 3.0.1 | 0.36 labelled "0.4" (decimals from the step size) | as many decimals as the value needs |
+| `AAF` | 3.1.0 | labelled "added antifoam" in litres ("added AF [l]" in the Variable Pool) | "antifoam activity", dimensionless: it lowers kLa by the factor (1 − AAF) and decays as the cells adsorb it; the reservoir's volume is `VT3` (F-17) |
 | Time axis | 3.0.1 | widened by itself once the run passed *t* max | ends at *t* max; "Extend t max with the run" lets it grow |
 
 ---

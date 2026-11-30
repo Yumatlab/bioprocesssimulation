@@ -677,3 +677,26 @@ def test_an_older_database_gets_a_liquid_weight_setpoint_the_vessel_can_hold(tmp
     assert defaults == {10.0}
     assert correct_liquid_weight_setpoint(target)["kept"] == [727], "the recorded one"
     assert not any(correct_liquid_weight_setpoint(target)["tables"].values())
+
+
+def test_aaf_is_labelled_as_the_activity_it_is(tmp_path):
+    """F-17: "added antifoam [l]" was a dimensionless activity all along.
+
+    It enters kLa as (1 - AAF) and the foam decay as AAF/tauF0 [1/h]; neither
+    makes sense for litres. An older database is relabelled at start.
+    """
+    import sqlite3
+
+    from biofermentation.gui.app import _complete_variables
+
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    with sqlite3.connect(target) as conn:
+        conn.execute(
+            "UPDATE variableTab SET longtex = 'added antifoam', unit = 'l', tex_unit = 'l',"
+            " description = NULL WHERE name = 'AAF'"
+        )
+    _complete_variables(target)
+    with sqlite3.connect(target) as conn:
+        label = conn.execute("SELECT longtex, unit FROM variableTab WHERE name = 'AAF'").fetchone()
+    assert label == ("antifoam activity", "-")

@@ -33,7 +33,7 @@ variableID,name,shorttex,longtex,unit,tex_unit,description
 32,CAlLtot,C_{AlLtot},C_{AlLtot},mol/l,moll^{-1},
 33,Vacid,V_{acid},added acid,l,l,
 34,Vbase,V_{base},added base,l,l,
-35,AAF,A_{AF},added antifoam,l,l,
+35,AAF,A_{AF},antifoam activity,-,-,"Antifoam activity, dimensionless; lowers kLa by the factor (1 - AAF)"
 36,VL,V_{L},V_{L},l,l,
 37,VT1,V_{T1},V_{T1},l,l,
 38,VT2,V_{T2},V_{T2},l,l,

@@ -2276,10 +2276,10 @@ variables:
   process_variable: false
 - name: AAF
   shorttex: A_{AF}
-  longtex: added antifoam
-  unit: l
-  tex_unit: l
-  description: ''
+  longtex: antifoam activity
+  unit: '-'
+  tex_unit: '-'
+  description: Antifoam activity, dimensionless; lowers kLa by the factor (1 - AAF)
   visible: true
   upload_rate: cyclic
   initial_assignment: '0'

@@ -77,7 +77,10 @@ LIQUID_VOLUME = [
     ("VL", "V_{L} [l]"),
     ("Vacid", "added acid [l]"),
     ("Vbase", "added base [l]"),
-    ("AAF", "added AF [l]"),
+    # Where the original's panel has it, but not a volume: the antifoam
+    # activity, dimensionless (F-17). The reservoir's level is on the flow
+    # sheet (VT3).
+    ("AAF", "AF activity [-]"),
     ("VR1in", "added feed R1 [l]"),
     ("VR2in", "added feed R2 [l]"),
     ("VR3in", "added feed R3 [l]"),
