@@ -1424,6 +1424,12 @@ Zeile in `FEHLER.md` nach „Behoben".
   anderswo in einer alten Datenbank soll sie nicht bei jedem Start blockieren.
   Läuft beim Start als Erstes. Template danach mit `VACUUM` (ein Test
   erwartet 0 freie Seiten).
+- **F-16** `LWw` 14 → 10 kg, Entscheidung des Anwenders. Alle Quellen
+  (DB, Excel, Arbeit) hatten 14. `repair.correct_liquid_weight_setpoint`
+  neben `correct_pichia_feed_gains`, beide in `_correct_known_errors` mit
+  **einer** Kopie; der Bericht trägt `liquid_weight_projects`, das Öffnen
+  eines solchen Projekts schreibt `corrected_liquid_weight_note()` ins Log.
+  Referenz-CSVs behalten 14 (Beleg des MATLAB-Laufs).
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen

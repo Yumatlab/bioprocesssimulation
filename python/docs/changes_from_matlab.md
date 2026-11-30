@@ -457,6 +457,25 @@ the same to the digit. Cooling from 37 to 30 °C asked for up to 8694 kg/h
 against a maximum of 1500; now 1500, with the temperature practically the
 same (RMS 1.812 → 1.815 K over two hours).
 
+### 1.22 A liquid weight setpoint the vessel can hold — 3.1.0 (F-16)
+
+**MATLAB:** the liquid weight setpoint `LWw` is 14 kg in the database, in
+`Parameter Overview.xlsx` and in the thesis; the vessels hold 11 l
+(`VLmax`) of a liquid of 1 kg/l. With automatic harvest the controller lets
+liquid out only above the setpoint, so it never did.
+**Now:** 10 kg in the defaults, every model and every project without a
+recorded run — only where the value still stands at 14. A project with a
+recording keeps its value, as with the feed gains of section 1.4.
+**Why:** a setpoint above what the vessel can hold makes the controller do
+nothing. The value 10 kg is the start volume of the *E. coli* projects, 1 l
+below the maximum; chosen by the author of this port, since no source names
+another.
+**Effect (measured):** *E. coli* 716 with a feed of 1 l/h and automatic
+harvest, four hours: before, the volume rose to 14.1 l against a maximum of
+11 l and 0.6 l were harvested; now it is held at 10.1 l and 4.5 l are
+harvested. Runs without automatic harvest — the reference run among them —
+do not read the setpoint.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -517,8 +536,8 @@ effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
 F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20), F-11
-(section 1.21); F-09, F-13, F-14 and F-15 are in section 3, since they change
-the database and no run. Each one that is fixed moves into this document with its
+(section 1.21), F-16 (section 1.22); F-09, F-13, F-14 and F-15 are in section
+3, since they change the database and no run. Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

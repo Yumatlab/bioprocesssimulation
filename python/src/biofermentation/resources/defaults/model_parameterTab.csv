@@ -3,7 +3,7 @@ model_parameterID,modelID,parameterID,value,description
 21612,1,2,6.7,Value of pH Setpoint
 21613,1,3,20.0,Value of pO2 setpoint
 21614,1,4,32.0,Value of temperature Setpoint
-21615,1,5,14.0,Liquid weight setpoint
+21615,1,5,10.0,Liquid weight setpoint
 21616,1,6,6.0,Value of chosen aeration rate
 21617,1,7,7.5,Aeration rate AIR extern
 21618,1,8,0.0,Aeration rate O2 extern
@@ -251,7 +251,7 @@ model_parameterID,modelID,parameterID,value,description
 22425,2,2,4.8,Value of pH Setpoint
 22426,2,3,20.0,Value of pO2 setpoint
 22427,2,4,30.0,Value of temperature Setpoint
-22428,2,5,14.0,Liquid weight setpoint
+22428,2,5,10.0,Liquid weight setpoint
 22429,2,6,6.0,Value of chosen aeration rate
 22430,2,7,7.5,Aeration rate AIR extern
 22431,2,8,0.0,Aeration rate O2 extern
@@ -528,7 +528,7 @@ model_parameterID,modelID,parameterID,value,description
 23051,5,2,4.8,Value of pH Setpoint
 23052,5,3,20.0,Value of pO2 setpoint
 23053,5,4,30.0,Value of temperature Setpoint
-23054,5,5,14.0,Liquid weight setpoint
+23054,5,5,10.0,Liquid weight setpoint
 23055,5,6,6.0,Value of chosen aeration rate
 23056,5,7,7.5,Aeration rate AIR extern
 23057,5,8,0.0,Aeration rate O2 extern

@@ -83,7 +83,12 @@ verified state before that is version 3.0.1.
   value can be saved; before, the save failed on a foreign key and nothing of
   the session was kept. The table is corrected at start, with a copy first.
 
-These fifteen leave the *E. coli* verification record of 3.0.1 unchanged to
+- **F-16** The liquid weight setpoint is 10 kg instead of 14 in vessels that
+  hold 11 l; with automatic harvest the vessel no longer fills past its
+  maximum. Projects without a recorded run are corrected at start, with a
+  copy first; recorded ones keep their value.
+
+These sixteen leave the *E. coli* verification record of 3.0.1 unchanged to
 the digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

@@ -105,7 +105,7 @@ parameters:
   description: Value of temperature Setpoint
 - name: LWw
   category: Setpoint
-  default: 14.0
+  default: 10.0
   tex: L_{Ww}
   unit: kg
   tex_unit: kg

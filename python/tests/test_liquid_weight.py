@@ -93,3 +93,21 @@ def test_manual_mode_is_the_pump_at_its_relative_rate(organism, project):
     state.p["f_harvest"] = 0.0
     run_steps(state, model, 2)
     assert state.v.FH[state.idx] == 0.0
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_shipped_setpoint_keeps_the_vessel_below_its_maximum(organism, project):
+    """F-16: at 14 kg the vessel filled to 14.1 l of 11; at 10 kg it holds 10.1."""
+    state, model = _state(
+        organism,
+        project,
+        VL0=10.0,
+        Mode_harvest=1.0,
+        f_feed=1.0,
+        Mode_feed=0.0,
+        R_feed=1.0,
+        FR1w=1.0,
+    )
+    assert state.p["LWw"] == 10.0
+    run_steps(state, model, 3600)
+    assert max(state.v.VL[: state.idx + 1]) < state.p["VLmax"]

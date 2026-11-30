@@ -23,8 +23,10 @@ from ..db.additions import complete_variable_handling
 from ..db.connection import backup_database
 from ..db.migrate import fix_start_operator_reference
 from ..db.repair import (
+    LIQUID_WEIGHT_SETPOINT,
     PICHIA_FEED_GAINS,
     add_flags,
+    correct_liquid_weight_setpoint,
     correct_pichia_feed_gains,
     remove_dead_parameters,
 )
@@ -86,25 +88,37 @@ def _ensure_switch_parameters(db_path) -> list[str]:
 def _correct_known_errors(db_path) -> dict:
     """Correct inherited errors in an older database (FEHLER.md).
 
-    Today one: the inverted feed gains of Pichia's reservoir 2, copied from
-    the pO2 feed controller in the MATLAB database. The shipped template is
+    Two: the inverted feed gains of Pichia's reservoir 2, copied from the pO2
+    feed controller in the MATLAB database (F-01), and the liquid weight
+    setpoint of 14 kg in vessels of 11 l (F-16). The shipped template is
     corrected; a user's database is a copy taken before that, and every new
-    Pichia project made from it got the inverted controller again. Defaults,
-    models and projects without a recording are set to the measured values;
-    a project with stored series keeps its own (see correct_pichia_feed_gains).
+    project made from it got the old values again. Defaults, models and
+    projects without a recording are corrected; a project with stored series
+    keeps its own (see correct_pichia_feed_gains).
 
-    A copy is written first, but only when there is something to change —
+    One copy is written first, but only when there is something to change —
     this replaces values in existing projects. Like the other start-up
     additions it must never stop the application from opening.
     """
     try:
-        found = correct_pichia_feed_gains(db_path)
-        if not found["changed"]:
-            return found
+        gains = correct_pichia_feed_gains(db_path)
+        weight = correct_liquid_weight_setpoint(db_path)
+        if not gains["changed"] and not any(weight["tables"].values()):
+            return gains | {"liquid_weight_projects": []}
         backup_database(db_path, ".pre-correction.db")
-        return correct_pichia_feed_gains(db_path, dry_run=False)
+        if gains["changed"]:
+            gains = correct_pichia_feed_gains(db_path, dry_run=False)
+        if any(weight["tables"].values()):
+            weight = correct_liquid_weight_setpoint(db_path, dry_run=False)
+        return gains | {"liquid_weight_projects": weight["projects"]}
     except Exception:
-        return {"changed": {}, "projects": [], "kept": [], "rows": 0}
+        return {
+            "changed": {},
+            "projects": [],
+            "kept": [],
+            "rows": 0,
+            "liquid_weight_projects": [],
+        }
 
 
 def _remove_dead_parameters(db_path) -> list[str]:
@@ -160,6 +174,16 @@ def _complete_variables(db_path) -> dict:
         return complete_variable_handling(db_path, dry_run=False)
     except Exception:
         return {}
+
+
+def corrected_liquid_weight_note() -> str:
+    """The log line for a project whose liquid weight setpoint was corrected."""
+    name, shipped, corrected = LIQUID_WEIGHT_SETPOINT
+    return (
+        f"Liquid weight setpoint corrected at start: {name} {shipped:g} → {corrected:g} kg. "
+        "The old value lay above what the vessel holds, so automatic harvest never let "
+        "anything out (FEHLER.md, F-16)."
+    )
 
 
 def corrected_gains_note() -> str:
@@ -410,6 +434,9 @@ class SimulationApp(QApplication):
             self.control_window.note(corrected_gains_note())
             # Once per project: the next opening has nothing new to say.
             self._corrections["projects"].remove(project_id)
+        if project_id in self._corrections.get("liquid_weight_projects", []):
+            self.control_window.note(corrected_liquid_weight_note())
+            self._corrections["liquid_weight_projects"].remove(project_id)
         self.control_window.closed.connect(self._control_closed)
         # The Project menu asks; only this class knows what opens.
         self.control_window.requested_new_project.connect(self.show_create_project)

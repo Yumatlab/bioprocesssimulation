@@ -543,6 +543,71 @@ def correct_pichia_feed_gains(
     return report
 
 
+#: F-16 in FEHLER.md: the liquid weight setpoint stood at 14 kg in every
+#: source — the database, Parameter Overview.xlsx, the thesis — while the
+#: vessels hold 11 l of a liquid of 1 kg/l. In automatic harvest the
+#: controller never let anything out and the vessel filled to 14.1 l (E. coli
+#: 716, 1 l/h feed, 4 h). 10 kg, decided by the user on 30.11.2026: the start
+#: volume of the E. coli projects, 1 l below the maximum; measured, the
+#: controller holds 10.1 l.
+LIQUID_WEIGHT_SETPOINT = ("LWw", 14.0, 10.0)
+
+
+def correct_liquid_weight_setpoint(db_path: Path | str, *, dry_run: bool = True) -> dict:
+    """Put the liquid weight setpoint below what the vessel can hold.
+
+    Built like `correct_pichia_feed_gains`: the organism defaults, every model
+    and every project without a recording, each only where the value still
+    stands at the shipped 14 kg — a value somebody set stays. A project with
+    stored series keeps its value and is listed in `kept`. Every organism,
+    since both carried the same number.
+    """
+    name, shipped, corrected = LIQUID_WEIGHT_SETPOINT
+    report = {"rows": 0, "tables": {}, "projects": [], "kept": [], "applied": not dry_run}
+    with get_connection(db_path, readonly=True) as conn:
+        row = conn.execute("SELECT parameterID FROM parameterTab WHERE name = ?", (name,))
+        row = row.fetchone()
+        if row is None:
+            return report
+        parameter = row["parameterID"]
+
+        def at_shipped(table: str, column: str) -> list[int]:
+            return [
+                r[0]
+                for r in conn.execute(
+                    f"SELECT {column} FROM {table} WHERE parameterID = ? AND value = ?",
+                    (parameter, shipped),
+                )
+            ]
+
+        report["tables"] = {
+            "default_modelTab": len(at_shipped("default_modelTab", "organismID")),
+            "model_parameterTab": len(at_shipped("model_parameterTab", "modelID")),
+        }
+        for project_id in at_shipped("project_parameterTab", "projectID"):
+            steps = conn.execute(
+                "SELECT COUNT(*) FROM timeTab WHERE projectID = ?", (project_id,)
+            ).fetchone()[0]
+            (report["kept"] if steps else report["projects"]).append(project_id)
+        report["tables"]["project_parameterTab"] = len(report["projects"])
+    if dry_run or not any(report["tables"].values()):
+        return report
+
+    with get_connection(db_path) as conn:
+        for table in ("default_modelTab", "model_parameterTab"):
+            report["rows"] += conn.execute(
+                f"UPDATE {table} SET value = ? WHERE parameterID = ? AND value = ?",
+                (corrected, parameter, shipped),
+            ).rowcount
+        for project_id in report["projects"]:
+            report["rows"] += conn.execute(
+                "UPDATE project_parameterTab SET value = ? WHERE projectID = ? "
+                "AND parameterID = ? AND value = ?",
+                (corrected, project_id, parameter, shipped),
+            ).rowcount
+    return report
+
+
 def repair(
     db_path: Path | str,
     *,

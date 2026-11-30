@@ -633,3 +633,47 @@ def test_an_older_database_learns_the_series_its_models_compute(tmp_path):
     assert _complete_variables(target) == {}, "and nothing a second time"
     assert complete_variable_handling(TEMPLATE_DB)["rows"] == 0
     assert not complete_variable_handling(TEMPLATE_DB)["assigned"], "the template is complete"
+
+
+def test_an_older_database_gets_a_liquid_weight_setpoint_the_vessel_can_hold(tmp_path):
+    """F-16: 14 kg in vessels of 11 l; corrected to 10 kg where it still stands.
+
+    Defaults, models and projects without a recording; a project with stored
+    series keeps its value, and a value somebody set is left alone.
+    """
+    import sqlite3
+
+    from biofermentation.db.repair import correct_liquid_weight_setpoint
+    from biofermentation.gui.app import _correct_known_errors
+
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    with sqlite3.connect(target) as conn:
+        lw = conn.execute("SELECT parameterID FROM parameterTab WHERE name = 'LWw'").fetchone()[0]
+        for table in ("default_modelTab", "model_parameterTab", "project_parameterTab"):
+            conn.execute(f"UPDATE {table} SET value = 14.0 WHERE parameterID = ?", (lw,))
+        conn.execute(
+            "UPDATE project_parameterTab SET value = 12.0 "
+            "WHERE parameterID = ? AND projectID = 725",
+            (lw,),
+        )
+        conn.execute("INSERT INTO timeTab (projectID, process_time) VALUES (727, 0.0)")
+
+    report = _correct_known_errors(target)
+    assert sorted(report["liquid_weight_projects"]) == [519, 520, 716, 732]
+    assert target.with_suffix(".pre-correction.db").is_file()
+    with sqlite3.connect(target) as conn:
+        values = dict(
+            conn.execute(
+                "SELECT projectID, value FROM project_parameterTab WHERE parameterID = ?", (lw,)
+            )
+        )
+        defaults = {
+            row[0]
+            for table in ("default_modelTab", "model_parameterTab")
+            for row in conn.execute(f"SELECT value FROM {table} WHERE parameterID = ?", (lw,))
+        }
+    assert values == {519: 10.0, 520: 10.0, 716: 10.0, 725: 12.0, 727: 14.0, 732: 10.0}
+    assert defaults == {10.0}
+    assert correct_liquid_weight_setpoint(target)["kept"] == [727], "the recorded one"
+    assert not any(correct_liquid_weight_setpoint(target)["tables"].values())

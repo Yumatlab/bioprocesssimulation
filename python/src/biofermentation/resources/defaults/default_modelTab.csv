@@ -3,7 +3,7 @@ default_modelparameterID,organismID,parameterID,value,description
 2,1,2,6.7,Value of pH Setpoint
 3,1,3,20.0,Value of pO2 setpoint
 4,1,4,32.0,Value of temperature Setpoint
-5,1,5,14.0,Liquid weight setpoint
+5,1,5,10.0,Liquid weight setpoint
 6,1,6,6.0,Value of chosen aeration rate
 7,1,7,7.5,Aeration rate AIR extern
 8,1,8,0.0,Aeration rate O2 extern
@@ -191,7 +191,7 @@ default_modelparameterID,organismID,parameterID,value,description
 192,2,2,4.8,Value of pH Setpoint
 193,2,3,20.0,Value of pO2 setpoint
 194,2,4,30.0,Value of temperature Setpoint
-195,2,5,14.0,Liquid weight setpoint
+195,2,5,10.0,Liquid weight setpoint
 196,2,6,6.0,Value of chosen aeration rate
 197,2,7,7.5,Aeration rate AIR extern
 198,2,8,0.0,Aeration rate O2 extern
