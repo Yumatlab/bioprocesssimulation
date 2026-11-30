@@ -212,6 +212,93 @@ def ensure_template_tables(db_path: Path | str) -> list[str]:
         return _create_template_tables(conn)
 
 
+#: processTab as it has to be, F-14 included. The one table the start-up
+#: repair rebuilds — the same text as in migrate_schema.sql, so either way
+#: the schema reads the same (test_migration_is_idempotent compares it).
+PROCESS_TABLE = """CREATE TABLE _mig_processTab (
+    processID        INTEGER PRIMARY KEY UNIQUE NOT NULL,
+    projectID        INTEGER REFERENCES projectTab (projectID) ON DELETE CASCADE ON UPDATE CASCADE,
+    process_statusID INTEGER REFERENCES process_statusTab (process_statusID) ON DELETE CASCADE ON UPDATE CASCADE,
+    process_typeID   INTEGER REFERENCES process_typeTab (process_typeID) ON DELETE CASCADE ON UPDATE CASCADE,
+    name             TEXT,
+    start_typeID     INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID) ON DELETE CASCADE ON UPDATE CASCADE,
+    start_variableID INTEGER REFERENCES variableTab (variableID),
+    start_operatorID INTEGER REFERENCES process_operatorTab (process_operatorID),
+    start_value      REAL,
+    start_time       REAL,
+    end_typeID       INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID),
+    end_variableID   INTEGER REFERENCES variableTab (variableID),
+    end_operatorID   INTEGER REFERENCES process_operatorTab (process_operatorID),
+    end_value        REAL,
+    end_time         REAL,
+    reservoirID      INTEGER
+)"""  # noqa: E501
+PROCESS_COLUMNS = (
+    "processID, projectID, process_statusID, process_typeID, name, start_typeID, "
+    "start_variableID, start_operatorID, start_value, start_time, end_typeID, "
+    "end_variableID, end_operatorID, end_value, end_time, reservoirID"
+)
+
+
+def _start_operator_target(conn: sqlite3.Connection) -> str | None:
+    for row in conn.execute("PRAGMA foreign_key_list(processTab)").fetchall():
+        if row[3] == "start_operatorID":  # (id, seq, table, from, to, ...)
+            return row[2]
+    return None
+
+
+def fix_start_operator_reference(db_path: Path | str) -> bool:
+    """Point processTab.start_operatorID at process_operatorTab (F-14).
+
+    It referenced process_conditiontypeTab. That table has no id 4, which is
+    the operator "<", so saving a project with a phase that starts on
+    "variable < value" failed on the foreign key — and the save is one
+    transaction, so the whole session was not saved.
+
+    SQLite cannot change a foreign key in place; the table is rebuilt the way
+    migrate_schema.sql does it, on its own connection with foreign keys off
+    (dropping processTab with them on would cascade into
+    process_parameterTab), inside one transaction, checked before it is
+    committed. A copy `.pre-migration.db` is written first. Returns True if it
+    rebuilt, False if there was nothing to do. Every row and id is kept.
+    """
+    db_path = Path(db_path)
+    with get_connection(db_path, readonly=True) as conn:
+        if _start_operator_target(conn) != "process_conditiontypeTab":
+            return False
+    shutil.copy(db_path, db_path.with_suffix(".pre-migration.db"))
+    conn = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("PRAGMA legacy_alter_table = ON")
+        conn.execute("BEGIN")
+        try:
+            conn.execute("DROP TABLE IF EXISTS _mig_processTab")
+            conn.execute(PROCESS_TABLE)
+            conn.execute(
+                f"INSERT INTO _mig_processTab ({PROCESS_COLUMNS}) "
+                f"SELECT {PROCESS_COLUMNS} FROM processTab"
+            )
+            conn.execute("DROP TABLE processTab")
+            conn.execute("ALTER TABLE _mig_processTab RENAME TO processTab")
+            # Spelled as migrate_schema.sql spells it, for the same reason.
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS processTab_projectID       ON processTab (projectID)"
+            )
+            # Only this table: a violation elsewhere in an old database is not
+            # this repair's to judge, and must not block it on every start.
+            violations = conn.execute("PRAGMA foreign_key_check(processTab)").fetchall()
+            if violations:
+                raise RuntimeError(f"rebuilding processTab left violations: {violations}")
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+    return True
+
+
 def apply_migration(db_path: Path | str, *, backup: bool = True) -> Path | None:
     """Run migrate_schema.sql against db_path.
 

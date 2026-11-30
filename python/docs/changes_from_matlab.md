@@ -492,6 +492,7 @@ All of these keep the stored data; none rewrites a value of a stored run.
 | Data limit (5 million values) | 3.0.1 | reopening a larger project needs more memory than a laptop can be counted on to give (measured) |
 | Process templates (three tables) | 3.0.1 | new |
 | Run state of the saved step (`run_stateTab`) | 3.1.0 | a reopened project went on with every controller at zero (F-12, section 1.19) |
+| `processTab.start_operatorID` references the operators, not the condition types; an older database is corrected at start (copy `.pre-migration.db` first) | 3.1.0 | a phase starting on "variable < value" could not be saved — operator 4 does not exist among the condition types, and the whole save failed (F-14) |
 | Every computed series stored, and no other: six rows added to `variableTab` (`xO2`, `xCO2`, `xCGin`, `OTRmax`, `OURmax`, `pO2w`), 13 assignments added, 21 taken away (E. coli carried 19 Pichia series); an older database is corrected at start | 3.1.0 | `variable_handlingTab` matched neither model (F-13, F-15): ODE states were never stored, so they were missing from plot and export and a reopened run restarted them |
 
 ---
@@ -516,8 +517,8 @@ effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
 F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20), F-11
-(section 1.21); F-09, F-13 and F-15 are in section 3, since they change the
-database and no run. Each one that is fixed moves into this document with its
+(section 1.21); F-09, F-13, F-14 and F-15 are in section 3, since they change
+the database and no run. Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

@@ -79,7 +79,11 @@ verified state before that is version 3.0.1.
   *Pichia* series. An older database is corrected at start; stored values
   are not touched. A step stores about 12 % more values.
 
-These fourteen leave the *E. coli* verification record of 3.0.1 unchanged to
+- **F-14** A project with a phase that starts when a variable falls *below* a
+  value can be saved; before, the save failed on a foreign key and nothing of
+  the session was kept. The table is corrected at start, with a copy first.
+
+These fifteen leave the *E. coli* verification record of 3.0.1 unchanged to
 the digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

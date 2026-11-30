@@ -1061,3 +1061,87 @@ def test_compacting_leaves_the_old_file_beside_the_new_one(db_copy: Path):
     with sqlite3.connect(f"file:{backup}?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT COUNT(*) FROM projectTab").fetchone()[0] > 0
     assert backup.stat().st_size <= before
+
+
+# ------------------------------------- F-14: start operators of a phase --
+
+
+def _start_on_less_than(db: Path) -> None:
+    """Save project 519 with its last phase starting on cXL < 5."""
+    from biofermentation.control import StartCondition
+
+    setup = load_phases(db, PROJECT_WITH_PHASES)
+    phase = setup.phases[-1]
+    phase.start.typeID = StartCondition.VARIABLE
+    phase.start.variableID = 1
+    phase.start.operatorID = 4  # "<", the id process_conditiontypeTab lacks
+    phase.start.value = 5.0
+    save_project(db, PROJECT_WITH_PHASES, phases=setup.phases)
+
+
+def _with_the_old_start_operator(db: Path) -> None:
+    """processTab as the template carried it before 3.1.0."""
+    from biofermentation.db.migrate import PROCESS_COLUMNS, PROCESS_TABLE
+
+    old = PROCESS_TABLE.replace(
+        "start_operatorID INTEGER REFERENCES process_operatorTab (process_operatorID)",
+        "start_operatorID INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID)",
+    )
+    with sqlite3.connect(db, isolation_level=None) as conn:
+        conn.executescript(
+            f"""
+            PRAGMA foreign_keys = OFF;
+            PRAGMA legacy_alter_table = ON;
+            BEGIN;
+            {old};
+            INSERT INTO _mig_processTab ({PROCESS_COLUMNS})
+                SELECT {PROCESS_COLUMNS} FROM processTab;
+            DROP TABLE processTab;
+            ALTER TABLE _mig_processTab RENAME TO processTab;
+            CREATE INDEX processTab_projectID ON processTab (projectID);
+            COMMIT;
+            """
+        )
+
+
+def test_a_phase_may_start_when_a_variable_falls_below_a_value(db_copy: Path):
+    _start_on_less_than(db_copy)
+    assert load_phases(db_copy, PROJECT_WITH_PHASES).phases[-1].start.operatorID == 4
+
+
+def test_with_the_old_reference_the_whole_save_failed(db_copy: Path):
+    """The counter-check: one transaction, so nothing of the session was kept."""
+    _with_the_old_start_operator(db_copy)
+    with pytest.raises(sqlite3.IntegrityError):
+        _start_on_less_than(db_copy)
+
+
+def test_an_older_database_gets_its_process_table_rebuilt(db_copy: Path):
+    from biofermentation.db.migrate import fix_start_operator_reference
+    from biofermentation.gui.app import _fix_start_operator
+
+    _with_the_old_start_operator(db_copy)
+    with _readonly(db_copy) as conn:
+        rows = conn.execute("SELECT * FROM processTab ORDER BY processID").fetchall()
+        parameters = conn.execute("SELECT COUNT(*) FROM process_parameterTab").fetchone()[0]
+
+    assert _fix_start_operator(db_copy) is True
+    assert db_copy.with_suffix(".pre-migration.db").is_file()
+    with _readonly(db_copy) as conn:
+        assert conn.execute("SELECT * FROM processTab ORDER BY processID").fetchall() == rows
+        assert conn.execute("SELECT COUNT(*) FROM process_parameterTab").fetchone()[0] == parameters
+        assert list(conn.execute("PRAGMA foreign_key_check")) == []
+        indexes = {row[1] for row in conn.execute("PRAGMA index_list(processTab)")}
+        assert "processTab_projectID" in indexes
+
+    _start_on_less_than(db_copy)
+    assert fix_start_operator_reference(db_copy) is False, "and nothing a second time"
+
+
+def test_the_template_and_the_script_point_at_the_operators(db_copy: Path):
+    with _readonly(db_copy) as conn:
+        targets = {row[3]: row[2] for row in conn.execute("PRAGMA foreign_key_list(processTab)")}
+    assert targets["start_operatorID"] == "process_operatorTab"
+    assert "start_operatorID INTEGER REFERENCES process_operatorTab" in MIGRATION_SQL.read_text(
+        encoding="utf-8"
+    )

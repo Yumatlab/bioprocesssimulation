@@ -15,6 +15,8 @@
 --      condition types (1, 2 for start; 6, 7 for end), not process types,
 --      which produced twelve foreign key violations on end_typeID; the start
 --      values happened to fall into both id ranges and stayed invisible.
+--      Since 3.1.0 start_operatorID is retargeted to process_operatorTab as
+--      well (F-14 in FEHLER.md).
 --   4. The BIOSTAT B carries the BIOSTAT ED's values in
 --      default_bioreactorTab for six parameters, and eight of the ED's rows
 --      are missing for it altogether. The bioreactors were never finished in
@@ -211,11 +213,14 @@ ALTER TABLE _mig_plot_variableTab RENAME TO plot_variableTab;
 -- start_typeID and end_typeID now reference process_conditiontypeTab, which is
 -- where the stored values (1, 2 and 6, 7) come from. Defect 3 above.
 --
--- Left unchanged deliberately: start_operatorID still references
--- process_conditiontypeTab while its sibling end_operatorID references
--- process_operatorTab, and the stored values (1, 3) are comparison operators.
--- This is the same kind of mistake as end_typeID, but it is outside the scope
--- of this migration and needs a decision before it is changed.
+-- start_operatorID references process_operatorTab, like its sibling
+-- end_operatorID: the stored values are comparison operators. Until 3.1.0 it
+-- referenced process_conditiontypeTab — the same kind of mistake as
+-- end_typeID, invisible for 1 (>=) and 3 (>) because those ids exist in both
+-- tables, and fatal for 4 (<), which does not: a project with a phase that
+-- starts on "variable < value" could not be saved at all (F-14 in
+-- FEHLER.md). migrate.fix_start_operator_reference corrects an older
+-- database at start without running this whole script.
 DROP TABLE IF EXISTS _mig_processTab;
 CREATE TABLE _mig_processTab (
     processID        INTEGER PRIMARY KEY UNIQUE NOT NULL,
@@ -225,7 +230,7 @@ CREATE TABLE _mig_processTab (
     name             TEXT,
     start_typeID     INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID) ON DELETE CASCADE ON UPDATE CASCADE,
     start_variableID INTEGER REFERENCES variableTab (variableID),
-    start_operatorID INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID),
+    start_operatorID INTEGER REFERENCES process_operatorTab (process_operatorID),
     start_value      REAL,
     start_time       REAL,
     end_typeID       INTEGER REFERENCES process_conditiontypeTab (process_conditiontypeID),

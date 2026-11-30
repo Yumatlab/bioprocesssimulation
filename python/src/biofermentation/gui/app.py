@@ -21,6 +21,7 @@ from ..core.simulation_runner import SimulationRunner
 from ..db import ensure_columns, ensure_indexes, ensure_template_tables, load_phases
 from ..db.additions import complete_variable_handling
 from ..db.connection import backup_database
+from ..db.migrate import fix_start_operator_reference
 from ..db.repair import (
     PICHIA_FEED_GAINS,
     add_flags,
@@ -127,6 +128,20 @@ def _remove_dead_parameters(db_path) -> list[str]:
         return []
 
 
+def _fix_start_operator(db_path) -> bool:
+    """Let a phase start on "variable < value" be saved (F-14, FEHLER.md).
+
+    processTab.start_operatorID referenced the condition types instead of the
+    operators; "<" is 4, which that table lacks, and the whole save failed.
+    The rebuild keeps every row and writes a copy first. Like the other
+    start-up steps it never stops the application from opening.
+    """
+    try:
+        return fix_start_operator_reference(db_path)
+    except Exception:
+        return False
+
+
 def _complete_variables(db_path) -> dict:
     """Make an older database store every series its model computes (F-13).
 
@@ -179,6 +194,8 @@ class SimulationApp(QApplication):
         discover_organisms()
 
         self.db_path = Path(db_path) if db_path else default_database()
+        # First: it rebuilds processTab and its index (F-14).
+        self._rebuilt_process_table = _fix_start_operator(self.db_path)
         self._new_indexes = _ensure_cascade_indexes(self.db_path)
         self._new_switches = _ensure_switch_parameters(self.db_path)
         #: What the start-up correction changed; a corrected project says so

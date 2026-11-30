@@ -1222,11 +1222,9 @@ nicht abgestimmt, sondern folgenlos.
 
 - **Migration auf die produktive `SimulationAppDB.db` anwenden.** Bisher nur
   auf dem Template.
-- **`processTab.start_operatorID` zeigt auf `process_conditiontypeTab`**,
-  sein Gegenstück `end_operatorID` auf `process_operatorTab`. Gespeichert sind
-  Vergleichsoperatoren. Derselbe Fehler wie bei `end_typeID`, nur unsichtbar,
-  weil die Werte 1 und 3 zufällig in beide Wertebereiche fallen. Bewusst
-  nicht mitgeändert, im Skript kommentiert.
+- ~~`processTab.start_operatorID` zeigt auf `process_conditiontypeTab`~~ —
+  **behoben in 3.1.0 (F-14).** War nicht unsichtbar: Operator 4 („<") fehlt
+  dort, und das Speichern scheiterte.
 - **`xCGin` fehlt in `variableTab`.** Das Gegenstück `xOGin` ist vorhanden.
 
 ### Versionen ab 3.0.1: ein verifizierter Stand, dann Fehlerbehebung
@@ -1416,6 +1414,16 @@ Zeile in `FEHLER.md` nach „Behoben".
   der GUI-Test zur Neustartmeldung entfernt die `xO2`-Zuordnung von Hand.
   `upload_rate` liest die Portierung nicht; die entfernten Zeilen standen
   in MATLAB auf `never`.
+- **F-14** `start_operatorID` → `process_operatorTab`. Beim Nachmessen
+  gefunden, dass es kein Schönheitsfehler war: `save_project` mit
+  Startoperator 4 wirft `IntegrityError`, die ganze Sitzung bleibt
+  ungespeichert. Reparatur `migrate.fix_start_operator_reference` baut nur
+  `processTab` neu (Text von Tabelle und Index wörtlich wie in
+  `migrate_schema.sql`, sonst schlägt `test_migration_is_idempotent` am
+  Schematext an), prüft nur `foreign_key_check(processTab)` — ein Verstoß
+  anderswo in einer alten Datenbank soll sie nicht bei jedem Start blockieren.
+  Läuft beim Start als Erstes. Template danach mit `VACUUM` (ein Test
+  erwartet 0 freie Seiten).
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
