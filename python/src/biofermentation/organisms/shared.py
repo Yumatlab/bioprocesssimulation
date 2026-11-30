@@ -140,7 +140,7 @@ def init_physical_constants(state: SimulationState) -> None:
     a.IpH = a.HpH * p.KAc2 / p.CH0
 
     # Henry constant of O2 at the starting temperature [Nm/kg]
-    a.HO2 = henry_o2(p, p.thetaL0)
+    a.HO2 = henry_o2(p, start_temperature(p))
 
     # O2 concentration at a pO2 reading of 100 % [g/l]
     a.cOL100 = p.pGcal * p.xOGcal / a.HO2
@@ -210,7 +210,7 @@ def init_common_variables(state: SimulationState) -> None:
     start("cS1L", p.cS1L0)
     start("cS2L", p.cS2L0)
 
-    start("thetaL", p.thetaL0)
+    start("thetaL", start_temperature(p))
     start("thetaD", p.thetaD0)
     start("pG", p.pGcal + p.deltapGw * 1e5)
 
@@ -286,10 +286,20 @@ def init_common_variables(state: SimulationState) -> None:
 
     # Measured variables, each behind its own first-order lag
     start("pHLm", p.pH0)
-    start("thetaLm", p.thetaL0)
+    start("thetaLm", start_temperature(p))
     start("pO2m", p.pO20)
     start("cS1Lm", p.cS1L0)
     start("cS2Lm", p.cS2L0)
+
+
+def start_temperature(p) -> float:
+    """The liquid temperature a run starts from [°C].
+
+    `thetaL0`, held at 100 °C: the liquid boils there (F-35 in FEHLER.md),
+    and every later step holds it the same way. Below 100 °C it is `thetaL0`
+    unchanged.
+    """
+    return min(100.0, float(p.thetaL0))
 
 
 def sensor_lag(current_value: float, previous_value: float, tau: float, dt: float) -> float:

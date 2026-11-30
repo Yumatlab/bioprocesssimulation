@@ -42,7 +42,15 @@ verified state before that is version 3.0.1.
   no longer stands below zero (*Pichia* with agitation control: 355 of 3600
   steps). The computation is unchanged to the bit.
 
-These six leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-35** The liquid is held at 100 °C in the step that reaches it, as the
+  older MATLAB version did; the current one clamped the step before, after
+  everything had used it, and went on computing from the unclamped value
+  (a jacket at 150 °C took the liquid to 127 °C). The log says so again.
+  Not reachable with the shipped heating; below 100 °C nothing changes.
+- **F-36** The vapour pressure at the boiling point takes the temperature in
+  kelvin: 1.04 bar at 100 °C instead of 15.8.
+
+These eight leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

@@ -94,6 +94,11 @@ class EscherichiaColi(OrganismModel):
         p, v, a = state.p, state.v, state.a
         dt = state.dt
 
+        # F-35: no value of this version is above 100 °C, but one stored by
+        # 3.0.x may be, and every reader below takes thetaL[prev].
+        if v.thetaL[prev] > 100.0:
+            v.thetaL[prev] = 100.0
+
         self._feeding(state, prev, i)
         self._po2_control(state, prev, i)
         self._aeration(state, prev, i)
@@ -131,7 +136,11 @@ class EscherichiaColi(OrganismModel):
         if v.thetaL[prev] < 100:
             v.pG[i] = a.pGw
         else:
-            ExppDL = 10.9 - 2461 / TL - 2.065 * np.log10(v.thetaL[prev] / p.TnG)
+            # F-36 (FEHLER.md), fixed in 3.1.0: the vapour pressure takes the
+            # temperature in kelvin in the logarithm too; MATLAB passed °C and
+            # got 15.8 bar at 100 °C. With TL: 1.04 bar at 100 °C and 2.02 bar
+            # at 120 °C, against 1.013 and 1.985 in the steam tables.
+            ExppDL = 10.9 - 2461 / TL - 2.065 * np.log10(TL / p.TnG)
             v.pG[i] = 9.8067 * 10**ExppDL
 
         a.deltapG = (v.pG[prev] - p.pnG) / 1e5  # over pressure [bar]
@@ -252,10 +261,15 @@ class EscherichiaColi(OrganismModel):
         v.thetaD[i] = y[16]
         v.thetaL[i] = y[17]
 
-        # MATLAB clamps the previous slot, not the one just written.
-        if v.thetaL[prev] > 100.0:
-            v.thetaL[prev] = 100.0
-            a.temperature_exceeded = True
+        # F-35 (FEHLER.md), fixed in 3.1.0: the liquid boils at 100 °C, so
+        # the value just computed is held there. The older MATLAB version did
+        # exactly that (thetaL(end) after appending, with a log line); moving
+        # to idx/previdx turned it into previdx, which clamped the slot every
+        # reader had already used and left the next step to start from the
+        # unclamped value.
+        if v.thetaL[i] > 100.0:
+            v.thetaL[i] = 100.0
+            a.boiling_steps = a.get("boiling_steps", 0) + 1  # the control window logs it
 
         v.QS1in[i] = (v.FR1[prev] * p.cS1R1) / v.VL[i]
 

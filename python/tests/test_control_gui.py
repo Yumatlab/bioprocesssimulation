@@ -525,6 +525,27 @@ def test_the_log_tab_collects_what_happened(window):
     assert "Process paused" in text
 
 
+def test_boiling_is_logged_once_per_episode(window):
+    """F-35: the model counts the steps it held the liquid at 100 °C.
+
+    A block in which the count grew logs one line, the next block that
+    boils too does not, and a block without boiling ends the episode.
+    """
+    a = window.runner.state.a
+
+    def lines():
+        return [line for line in window.log_lines if "Temperature >100 °C" in line]
+
+    for count in (3, 5, 7):
+        a["boiling_steps"] = count
+        window.refresh()
+    assert len(lines()) == 1, "one episode, one line"
+    window.refresh()  # a block without a boiling step
+    a["boiling_steps"] = 9
+    window.refresh()
+    assert len(lines()) == 2
+
+
 def test_a_log_entry_carries_a_title_a_clock_and_the_process_time(window):
     """Point 8: the log reads like a terminal, not like a list of sentences."""
     window.note("Something happened", "Phase Event")

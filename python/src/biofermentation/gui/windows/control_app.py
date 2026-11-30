@@ -149,6 +149,9 @@ class ControlWindow(QMainWindow):
         # 90 % is asked once and, once accepted, not again in this window.
         self._steps_at_open = runner.state.idx + 1
         self._data_warning_accepted = False
+        # Boiling, for the log (see _report_boiling).
+        self._boiling_steps_seen = int(runner.state.a.get("boiling_steps", 0))
+        self._was_boiling = False
 
         info = setup.info
         # The student view is named in the title because it is the one setting
@@ -810,6 +813,7 @@ class ControlWindow(QMainWindow):
         self._drain_phase_log()
         # First, so that what is drawn below already shows a paused run.
         self._check_data_limit()
+        self._report_boiling()
         state = self.runner.state
         index = state.idx
         self.time_label.setText(f"{float(state.v.t[index]):.3f}")
@@ -927,6 +931,21 @@ class ControlWindow(QMainWindow):
 
     def data_share(self) -> float:
         return data_budget.share_of_limit(self.stored_values(), data_budget.MAX_STORED_VALUES)
+
+    def _report_boiling(self) -> None:
+        """One log line when the liquid reaches 100 °C, as the original wrote.
+
+        The model holds the temperature at 100 °C and counts the steps it did
+        (F-35 in FEHLER.md). A block in which the count grew is a block in
+        which it boiled; the line is written at the first such block and
+        again only after a block without.
+        """
+        steps = int(self.runner.state.a.get("boiling_steps", 0))
+        boiling = steps > self._boiling_steps_seen
+        if boiling and not self._was_boiling:
+            self.note("Temperature >100 °C was reached; the liquid is held at 100 °C", "Process")
+        self._was_boiling = boiling
+        self._boiling_steps_seen = steps
 
     def _check_data_limit(self) -> None:
         """After every block: pause at 90 % and ask, stop at 99 %."""

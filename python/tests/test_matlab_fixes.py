@@ -642,3 +642,68 @@ def test_a_negative_otr_saved_by_an_older_version_is_clamped_before_use(organism
     state.v.OTR[saved] = -0.5
     run_steps(state, model, 1)
     assert state.v.OTR[saved] == 0.0
+
+
+# ------------------ F-35 and F-36: the liquid at its boiling point --
+#
+# F-35: MATLAB clamped thetaL(idx-1) at 100 °C after the ODE, when every
+# reader had used it already, and the next step started from the unclamped
+# value — the older MATLAB version clamped the new value, as meant. F-36: the
+# vapour pressure took °C where the formula wants kelvin, 15.8 bar at 100 °C.
+# A jacket at 150 °C is the way to get there: the shipped heating stops at
+# 48 °C after four hours.
+
+HOT_JACKET = dict(thetaD0=150.0, thetaDJ_WP=150.0, thetaL0=95.0)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_liquid_is_held_at_its_boiling_point(organism, project):
+    state, model = _state(organism, project, **HOT_JACKET)
+    for _ in range(100):
+        run_steps(state, model, 1)
+        assert state.v.thetaL[state.idx] <= 100.0, state.idx
+    assert state.a.boiling_steps > 90, "it did boil"
+    assert state.v.pG[state.idx] < 1.1e5, "at the vapour pressure of 100 °C"
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_vapour_pressure_at_100_degrees_is_one_atmosphere(organism, project):
+    """1.013 bar in the steam tables; the formula gives 1.039 with kelvin."""
+    state, model = _state(organism, project, thetaL0=100.0)
+    run_steps(state, model, 1)
+    assert state.v.pG[1] == pytest.approx(1.01325e5, rel=0.03)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_start_above_boiling_is_a_start_at_boiling(organism, project):
+    runs = []
+    for start in (100.0, 105.0):
+        state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0, thetaL0=start)
+        run_steps(state, model, 100)
+        runs.append(state)
+    assert _identical(*runs)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_temperature_saved_above_boiling_is_held_before_use(organism, project):
+    """3.0.x could store a value above 100 °C; reopened, the step holds it."""
+    state, model = _state(organism, project, thetaL0=99.0)
+    run_steps(state, model, 1)
+    saved = state.idx
+    state.v.thetaL[saved] = 110.0
+    run_steps(state, model, 1)
+    assert state.v.thetaL[saved] == 100.0
+    assert state.v.pG[state.idx] < 1.1e5, "the pressure saw 100 °C, not 110"
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_run_below_boiling_never_enters_the_boiling_branch(organism, project):
+    """Below 100 °C the fixed lines are not reached, so nothing else moved.
+
+    Measured as well: twelve runs over two hours (pO2 modes 0-4, closed-loop
+    feeds) and both verification records are identical to the digit.
+    """
+    state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0)
+    run_steps(state, model, 600)
+    assert state.a.get("boiling_steps", 0) == 0
+    assert np.nanmax(state.v.thetaL[: state.idx + 1]) < 100.0

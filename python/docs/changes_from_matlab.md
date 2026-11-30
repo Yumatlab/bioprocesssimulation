@@ -360,6 +360,35 @@ inoculation, the newest OTR stood below zero in 1 of 3600 steps for
 *E. coli* in every pO2 mode and in 7 to 11 for *Pichia*, 355 with agitation
 control; now in none. Both verification records are unchanged.
 
+### 1.18 The liquid is held at its boiling point — 3.1.0 (F-35, F-36)
+
+**MATLAB:** after the ODE the routine clamped `thetaL(idx-1)` at 100 °C. By
+then every reader had used it — pressure, temperature controller, growth,
+the Henry constants, the start value of the ODE — and the next step started
+from `thetaL(idx)`, unclamped. The stored series showed 100 °C while the
+model computed with more. The older MATLAB version clamped the new value
+(`thetaL(end)` after appending it) and wrote "Temperature >100°C was
+reached" to the log; the move to `idx`/`previdx` turned that into the
+previous slot. Separately (F-36), the vapour pressure that sets the gas
+pressure from 100 °C on put °C into the logarithm where the formula takes
+kelvin: 15.8 bar at 100 °C.
+**Now:** the value just computed is held at 100 °C, the start value too
+(and with it the Henry constant and the measured temperature at the start);
+a value above 100 °C stored by 3.0.x is held at the start of the next step.
+The control window writes the log line again, once per boiling episode. The
+vapour pressure is `log10(TL/TnG)` with `TL` in kelvin.
+**Why:** water at atmospheric pressure does not get hotter than it boils, and
+the original said so twice — in its older code and in its log line. The
+pressure is checked against the steam tables: 1.039 bar at 100 °C and
+2.02 bar at 120 °C against 1.013 and 1.985.
+**Effect (measured):** with the shipped heating 100 °C is not reachable — a
+setpoint of 130 °C gives 48 °C after four hours. With a jacket at 150 °C
+(300 steps): before, liquid 127 °C, pressure 26.7 bar, pO2 1670 %; now
+100 °C, 1.04 bar, 62 %. A start at 105 °C is now exactly a start at 100 °C.
+Below 100 °C neither line is reached: twelve runs over two hours (pO2 modes
+0–4, closed-loop feeds, both organisms) and both verification records are
+identical to the digit.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -415,7 +444,8 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the controller states lost on
 reopening (F-12). Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
-F-02 (section 1.15), F-03 (section 1.16) and F-34 (section 1.17). Each one that is fixed moves into this document with its
+F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
+F-36 (section 1.18). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

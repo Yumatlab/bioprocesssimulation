@@ -1347,9 +1347,18 @@ Zeile in `FEHLER.md` nach „Behoben".
   Begrenzung von `OTR[prev]` bleibt als Schutz für Projekte aus 3.0.x. Die
   Gegenprobe-Unterklasse ruft `super()._growth` und schreibt danach den
   unbegrenzten Wert neu in `OTR[i]` (alle Eingänge der Formel sind
-  Vorschrittwerte). **Nicht** gleich behandelt: die `thetaL`-Klemme (F-35) —
-  sie greift nach der ODE, die Leser davor sehen den unbegrenzten Wert;
-  eine Behebung ändert die Rechnung und schaltet den Dampfdruckzweig ab.
+  Vorschrittwerte).
+- **F-35/F-36** Siedegrenze. Entschieden über die **ältere MATLAB-Fassung**
+  (`matlab/Pichia_pastoris.m`, `thetaL(end)` nach dem Anhängen, mit
+  Logzeile): gemeint war der neue Wert. Der Dampfdruckzweig bleibt bei genau
+  100 °C erreichbar (`thetaL[prev] < 100` ist dann falsch). Dabei F-36
+  gefunden: `log10(thetaL/TnG)` statt `log10(TL/TnG)`, gegen die
+  Wasserdampftafel geprüft. `start_temperature(p)` in `shared.py` hält den
+  Startwert und wird von Henry, `thetaL` und `thetaLm` benutzt — ohne Henry
+  war ein Start bei 105 °C nicht gleich einem bei 100 °C. Das Modell zählt
+  `a.boiling_steps`; `ControlApp._report_boiling` schreibt die Logzeile nur
+  lesend (je Block: Zähler gestiegen = gesiedet). Szenario für Tests: Mantel
+  150 °C (`thetaD0`, `thetaDJ_WP`), die Heizung allein schafft 48 °C.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
