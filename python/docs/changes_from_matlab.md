@@ -342,6 +342,24 @@ MATLAB's indices put back in `_transfer_capacities` and MATLAB's lag in
 of 3.0.1 comes out to the digit (measured), so the rest of the model is the
 verified translation.
 
+### 1.17 The oxygen transfer rate is clamped where it is computed — 3.1.0 (F-34)
+
+**MATLAB:** after computing `OTR(idx)` the routine clamped `OTR(idx-1)` at
+zero — the same slip as the RQ of section 1.12. The newest stored value could
+stand below zero until the next step.
+**Now:** the value is clamped in the step that computes it, the start value
+included (negative when pO2 starts above 100 %). The clamp of the previous
+slot stays as a guard for a project saved by 3.0.x, whose newest stored OTR
+may be negative; in a run of this version it never acts.
+**Why:** as in section 1.12, a transfer rate below zero is not a value the
+model means, and a phase condition or the Variable Pool reads the newest one.
+**Effect (measured):** the computation is the same to the digit — every
+reader takes `OTR[prev]` after the clamp (`_growth` runs before the ODE) and
+nothing reads `OTR[idx]` in its own step. Before, two hours from
+inoculation, the newest OTR stood below zero in 1 of 3600 steps for
+*E. coli* in every pO2 mode and in 7 to 11 for *Pichia*, 355 with agitation
+control; now in none. Both verification records are unchanged.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -397,7 +415,7 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the controller states lost on
 reopening (F-12). Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
-F-02 (section 1.15) and F-03 (section 1.16). Each one that is fixed moves into this document with its
+F-02 (section 1.15), F-03 (section 1.16) and F-34 (section 1.17). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

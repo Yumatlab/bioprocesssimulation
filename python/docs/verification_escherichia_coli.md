@@ -322,7 +322,7 @@ From 3.1.0 on, the same record comes from the current version too:
 Version 3.1.0 fixes errors inherited from MATLAB, and two of the fixes change
 the reference run: F-02 (the measurements follow the process) and F-03
 (`QCO2max` and `OTRmax` read the step they are computed in). The others
-(F-07, F-04, F-05, F-10, F-08) leave it unchanged to the digit.
+(F-07, F-04, F-05, F-10, F-08, F-34) leave it unchanged to the digit.
 
 **What the reference tests compare now.** Not the shipped model but
 `MatlabEscherichiaColi` in `tests/matlab_arithmetic.py`: the shipped model

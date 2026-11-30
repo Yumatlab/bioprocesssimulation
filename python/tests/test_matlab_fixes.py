@@ -555,3 +555,90 @@ def test_the_pichia_aeration_controller_reads_one_step():
         a, i = state.a, state.idx
         assert a.cP_aeration == a.ce_aeration[i] * state.p.KP_aeration
     assert np.max(np.abs(np.diff(state.a.ce_aeration[: state.idx + 1]))) > 0, "the error moved"
+
+
+# --------------------------------- F-34: OTR clamped in the wrong slot --
+#
+# MATLAB clamped OTR(idx-1) at zero after computing OTR(idx), like the RQ of
+# F-05. Every reader takes OTR[prev] after that point, so the computation is
+# the same; only the newest stored value stood below zero until the next step.
+
+# Pichia with agitation control: the newest OTR was negative in 355 of 3600
+# steps, the most of any mode measured.
+OTR_RUNS = [("escherichia_coli", 716, 1.0), ("pichia_pastoris", 519, 1.0)]
+
+
+def _with_matlab_otr(organism: str):
+    """The model with MATLAB's clamp of the previous slot, for comparison.
+
+    Puts the unclamped value back into the newest slot after the step; the
+    inputs of the formula are all values of the previous step, which the step
+    does not touch.
+    """
+    base = type(get_organism(organism))
+
+    class Original(base):
+        def _growth(self, state, prev, i, CHL):
+            result = super()._growth(state, prev, i, CHL)
+            v = state.v
+            StO = v.OTRmax[prev] / v.QO2max[prev] if v.QO2max[prev] > 0 else 1e20
+            drive = v.xOGin[prev] - v.xOL[prev]
+            base_ = 1 + StO - (1 - v.RQ[prev]) * StO * v.xOL[prev]
+            v.OTR[i] = (
+                v.OTRmax[prev]
+                * drive
+                * 2
+                / (base_ + np.sqrt(base_**2 - 4 * (1 - v.RQ[prev]) * StO * drive))
+            )
+            return result
+
+    return Original()
+
+
+@pytest.mark.parametrize(("organism", "project", "mode"), OTR_RUNS)
+def test_the_newest_otr_is_never_below_zero(organism, project, mode):
+    state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=mode)
+    for _ in range(600):
+        run_steps(state, model, 1)
+        assert state.v.OTR[state.idx] >= 0, state.idx
+
+
+@pytest.mark.parametrize(("organism", "project", "mode"), OTR_RUNS)
+def test_the_otr_fix_changes_no_number_the_model_computes_with(organism, project, mode):
+    """Every series identical; OTR itself only in the newest slot."""
+    runs, newest = [], []
+    for model in (get_organism(organism), _with_matlab_otr(organism)):
+        state, model = _state(
+            organism, project, model=model, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=mode
+        )
+        below = 0
+        for _ in range(600):
+            run_steps(state, model, 1)
+            below += state.v.OTR[state.idx] < 0
+        runs.append(state.trimmed())
+        newest.append(below)
+    fixed, original = runs
+    assert newest[0] == 0 and newest[1] > 0, "the old clamp was exercised"
+    for name in fixed:
+        if name == "OTR":
+            continue
+        assert np.array_equal(fixed[name], original[name], equal_nan=True), name
+    assert np.array_equal(fixed["OTR"][:-1], np.maximum(original["OTR"][:-1], 0.0))
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_supersaturated_start_has_no_negative_otr(organism, project):
+    """pO2 at the start above 100 %: MATLAB's first step clamped OTR[0]."""
+    state, _ = _state(organism, project, pO20=150.0)
+    assert state.v.OTR[0] == 0.0
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_negative_otr_saved_by_an_older_version_is_clamped_before_use(organism, project):
+    """3.0.x could store a negative newest OTR; reopened, the step clamps it."""
+    state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0)
+    run_steps(state, model, 100)
+    saved = state.idx
+    state.v.OTR[saved] = -0.5
+    run_steps(state, model, 1)
+    assert state.v.OTR[saved] == 0.0

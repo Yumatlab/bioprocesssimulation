@@ -37,7 +37,12 @@ verified state before that is version 3.0.1.
   The aeration valve on the PCS sheet is no longer locked in these modes, and
   gas standing in front of the shut valve is drawn as standing, not flowing.
 
-These five leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-34** The oxygen transfer rate is clamped at zero in the step that
+  computed it, not one step later, as F-05 did for the RQ: the newest value
+  no longer stands below zero (*Pichia* with agitation control: 355 of 3600
+  steps). The computation is unchanged to the bit.
+
+These six leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

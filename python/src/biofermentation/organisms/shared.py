@@ -278,7 +278,9 @@ def init_common_variables(state: SimulationState) -> None:
     start("kLa", kLa0)
     start("OTRmax", kLa0 * a.cOLmax)
     start("OUR", 0.0)
-    start("OTR", v.OTRmax[0] * (p.xOAIR - v.cOL[0] / a.cOLmax))
+    # Clamped at zero like every later OTR (F-34): MATLAB clamped it in the
+    # first step, before anything read it, so the numbers are the same.
+    start("OTR", max(0.0, v.OTRmax[0] * (p.xOAIR - v.cOL[0] / a.cOLmax)))
     start("CTR", 0.0)
     start("qXpX", 0.0)
 

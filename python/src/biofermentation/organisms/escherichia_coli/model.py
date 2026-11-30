@@ -917,6 +917,14 @@ class EscherichiaColi(OrganismModel):
             * 2
             / (base + np.sqrt(base**2 - 4 * (1 - v.RQ[prev]) * StO * (v.xOGin[prev] - v.xOL[prev])))
         )
+        # F-34 (FEHLER.md), fixed in 3.1.0: MATLAB clamped OTR(idx-1) here,
+        # so the newest value stood below zero until the next step. Every
+        # reader takes OTR[prev] after this point and saw the clamped value
+        # either way; only the newest stored value changes.
+        if v.OTR[i] < 0:
+            v.OTR[i] = 0.0
+        # Still here for a project saved by 3.0.x, whose newest stored OTR
+        # may be negative; in a run of this version it never acts.
         if v.OTR[prev] < 0:
             v.OTR[prev] = 0.0
 

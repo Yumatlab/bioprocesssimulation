@@ -1341,6 +1341,15 @@ Zeile in `FEHLER.md` nach „Behoben".
   Projekt 716 zwischen 0 und 300 %, und F-03 verschob Schritt 21 in ein
   Tal ohne Sauerstoff, in dem die Lauge verdünnt. Jetzt: der Schritt nach
   dem Neuladen gleicht dem des ununterbrochenen Laufs auf 1e-9.
+- **F-34** OTR im eigenen Schritt begrenzt (wie F-05), auch der Startwert
+  in `init_common_variables` (pO2₀ > 100 % ergab einen negativen). Bitgleich,
+  weil `_growth` vor der ODE läuft und alle Leser `OTR[prev]` nehmen. Die
+  Begrenzung von `OTR[prev]` bleibt als Schutz für Projekte aus 3.0.x. Die
+  Gegenprobe-Unterklasse ruft `super()._growth` und schreibt danach den
+  unbegrenzten Wert neu in `OTR[i]` (alle Eingänge der Formel sind
+  Vorschrittwerte). **Nicht** gleich behandelt: die `thetaL`-Klemme (F-35) —
+  sie greift nach der ODE, die Leser davor sehen den unbegrenzten Wert;
+  eine Behebung ändert die Rechnung und schaltet den Dampfdruckzweig ab.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
