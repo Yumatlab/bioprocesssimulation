@@ -5,11 +5,12 @@ order of statements inside each section follow the MATLAB source so the two
 can be read side by side.
 
 Several places in the original compute a value at idx and then use the value
-at idx - 1 of the same variable in the very next formula. That is almost
-certainly unintended, but it defines the numbers the reference run contains,
-so it is reproduced exactly and marked with "MATLAB lag" where it happens.
-Fixing any of it before the reference run is available would make a deviation
-impossible to attribute.
+at idx - 1 of the same variable in the very next formula. Up to version 3.0.1
+they were reproduced exactly and marked "MATLAB lag", because they define the
+numbers of the MATLAB reference run. Version 3.1.0 fixes them (F-03 in
+FEHLER.md); the two that change the reference run live in a method of their
+own, `_transfer_capacities`, so the reference tests can put MATLAB's indices
+back (tests/matlab_arithmetic.py). The same holds for `_measurements` (F-02).
 """
 
 import numpy as np
@@ -258,15 +259,7 @@ class EscherichiaColi(OrganismModel):
 
         v.QS1in[i] = (v.FR1[prev] * p.cS1R1) / v.VL[i]
 
-        # Measured values, each behind its own first-order lag.
-        # F-02 (FEHLER.md), fixed in 3.1.0: MATLAB's meas_transfer_function
-        # converted dt to hours a second time, so every measured series stood
-        # at its initial value. Nothing in this model reads them; plot, data
-        # table, export and phase conditions do.
-        v.pHLm[i] = sensor_lag(v.pHL[prev], v.pHLm[prev], p.taupHL, dt)
-        v.pO2m[i] = sensor_lag(v.pO2[prev], v.pO2m[prev], p.taupO2, dt)
-        v.thetaLm[i] = sensor_lag(v.thetaL[prev], v.thetaLm[prev], p.tauthetaL, dt)
-        v.cS1Lm[i] = sensor_lag(v.cS1L[prev], v.cS1Lm[prev], p.taucS1L, dt)
+        self._measurements(state, prev, i)
 
         v.t[i] = v.t[prev] + dt
 
@@ -342,8 +335,9 @@ class EscherichiaColi(OrganismModel):
                 a[f"cE_feedR{n}"] = pt1_filter(cEfeedR, a[f"cE_feedR{n}"], dt)
                 a[f"ce_feedR{n}"][i] = a[f"cE_feedR{n}"] / (cSLwmax - cSLwmin)
 
-                # MATLAB lag: the P part reads idx - 1 while I and D read idx.
-                a[f"cP_feedR{n}"] = a[f"ce_feedR{n}"][prev] * p[f"KP_feedR{n}"]
+                # F-03 (FEHLER.md), fixed in 3.1.0: MATLAB's P part read
+                # idx - 1 while I and D read idx, as every other loop does.
+                a[f"cP_feedR{n}"] = a[f"ce_feedR{n}"][i] * p[f"KP_feedR{n}"]
                 increment = (
                     (a[f"ce_feedR{n}"][i] + a[f"ce_feedR{n}"][prev]) / 2 * dt * p[f"KI_feedR{n}"]
                 )
@@ -823,6 +817,36 @@ class EscherichiaColi(OrganismModel):
         v.pHL[i] = 7 - np.log10(xpH)
         return xpH * p.CH0
 
+    def _measurements(self, state: SimulationState, prev: int, i: int) -> None:
+        """The measured values, each behind its own first-order lag.
+
+        F-02 (FEHLER.md), fixed in 3.1.0: MATLAB's meas_transfer_function
+        converted dt to hours a second time, so every measured series stood
+        at its initial value. Nothing in this model reads them; plot, data
+        table, export and phase conditions do. A method of its own so the
+        reference tests can put MATLAB's arithmetic back
+        (tests/matlab_arithmetic.py).
+        """
+        p, v, dt = state.p, state.v, state.dt
+        v.pHLm[i] = sensor_lag(v.pHL[prev], v.pHLm[prev], p.taupHL, dt)
+        v.pO2m[i] = sensor_lag(v.pO2[prev], v.pO2m[prev], p.taupO2, dt)
+        v.thetaLm[i] = sensor_lag(v.thetaL[prev], v.thetaLm[prev], p.tauthetaL, dt)
+        v.cS1Lm[i] = sensor_lag(v.cS1L[prev], v.cS1Lm[prev], p.taucS1L, dt)
+
+    def _transfer_capacities(self, state: SimulationState, prev: int, i: int) -> None:
+        """The largest CO2 and O2 transfer of this step, from its supply and kLa.
+
+        F-03 (FEHLER.md), fixed in 3.1.0: MATLAB computed `QO2max(idx)` and
+        `kLa(idx)` and one line later read both at idx - 1, so the CO2 supply
+        trailed the O2 supply it is derived from by a step, and `OTRmax`
+        multiplied the previous kLa with this step's saturation. A method of
+        its own so the reference tests can put MATLAB's indices back
+        (tests/matlab_arithmetic.py) and still compare the translation.
+        """
+        p, v, a = state.p, state.v, state.a
+        v.QCO2max[i] = v.QO2max[i] * p.MCO2 / p.MO2
+        v.OTRmax[i] = v.kLa[i] * a.cOLmax
+
     def _growth(self, state: SimulationState, prev: int, i: int, CHL: float):
         """Growth influences, oxygen and CO2 transfer, uptake rates."""
         p, v, a = state.p, state.v, state.a
@@ -872,7 +896,6 @@ class EscherichiaColi(OrganismModel):
             v.QO2max[i] = v.FnG[prev] * 60 * p.MO2 / (p.VnM * v.VL[prev])
         else:
             v.QO2max[i] = 0.0
-        v.QCO2max[i] = v.QO2max[prev] * p.MCO2 / p.MO2  # MATLAB lag
 
         eta = p.etaXL * (p.etaH2O / p.etaXL) ** (v.cXL[prev] / p.cXLeta)
 
@@ -882,7 +905,7 @@ class EscherichiaColi(OrganismModel):
         etawert = (eta / p.etaH2O) ** p.gamma
         v.kLa[i] = p.kLamin + p.kLamax * FGwert * NStwert / VLwert * etawert * (1 - v.AAF[prev])
 
-        v.OTRmax[i] = v.kLa[prev] * a.cOLmax  # MATLAB lag
+        self._transfer_capacities(state, prev, i)
         StO = v.OTRmax[prev] / v.QO2max[prev] if v.QO2max[prev] > 0 else 1e20
 
         v.xOL[i] = v.cOL[prev] / a.cOLmax

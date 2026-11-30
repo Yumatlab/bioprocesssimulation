@@ -441,7 +441,9 @@ class PichiaPastoris(OrganismModel):
             a.cE_aeration = pt1_filter(cEaeration, a.cE_aeration, dt)
             a.ce_aeration[i] = a.cE_aeration / (100 - 1)
 
-            a.cP_aeration = a.ce_aeration[prev] * p.KP_aeration
+            # F-03 (FEHLER.md), fixed in 3.1.0: MATLAB's P part read idx - 1
+            # while I and D read idx.
+            a.cP_aeration = a.ce_aeration[i] * p.KP_aeration
             increment = (a.ce_aeration[i] + a.ce_aeration[prev]) / 2 * dt * p.KI_aeration
             a.cD_aeration = (a.ce_aeration[i] - a.ce_aeration[prev]) / dt * p.KD_aeration
 
@@ -819,6 +821,20 @@ class PichiaPastoris(OrganismModel):
         v.pHL[i] = 7 - np.log10(xpH)
         return xpH * p.CH0
 
+    def _transfer_capacities(self, state: SimulationState, prev: int, i: int) -> None:
+        """The largest CO2 and O2 transfer of this step, from its supply and kLa.
+
+        F-03 (FEHLER.md), fixed in 3.1.0: MATLAB computed `QO2max(idx)` and
+        `kLa(idx)` and one line later read both at idx - 1, so the CO2 supply
+        trailed the O2 supply it is derived from by a step, and `OTRmax`
+        multiplied the previous kLa with this step's saturation. A method of
+        its own so the reference tests can put MATLAB's indices back
+        (tests/matlab_arithmetic.py) and still compare the translation.
+        """
+        p, v, a = state.p, state.v, state.a
+        v.QCO2max[i] = v.QO2max[i] * p.MCO2 / p.MO2
+        v.OTRmax[i] = v.kLa[i] * a.cOLmax
+
     def _growth(self, state: SimulationState, prev: int, i: int, CHL: float):
         """Growth influences, oxygen and CO2 transfer, glycerol uptake."""
         p, v, a = state.p, state.v, state.a
@@ -866,7 +882,6 @@ class PichiaPastoris(OrganismModel):
         a.cOLmax = v.pG[prev] / a.HO2
 
         v.QO2max[i] = v.FnG[prev] * 60 * p.MO2 / (p.VnM * v.VL[prev]) if v.VL[prev] > 0 else 0.0
-        v.QCO2max[i] = v.QO2max[prev] * p.MCO2 / p.MO2
 
         eta = p.etaXL * (p.etaH2O / p.etaXL) ** (v.cXL[prev] / p.cXLeta)
         VLwert = (v.VL[prev] / p.VLmin) ** p.alpha
@@ -875,7 +890,7 @@ class PichiaPastoris(OrganismModel):
         etawert = (eta / p.etaH2O) ** p.gamma
         v.kLa[i] = p.kLamin + p.kLamax * FGwert * NStwert / VLwert * etawert * (1 - v.AAF[prev])
 
-        v.OTRmax[i] = v.kLa[prev] * a.cOLmax
+        self._transfer_capacities(state, prev, i)
         StO = v.OTRmax[prev] / v.QO2max[prev] if v.QO2max[prev] > 0 else 1e20
         v.xOL[i] = v.cOL[prev] / a.cOLmax
 

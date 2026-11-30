@@ -1316,6 +1316,31 @@ Zeile in `FEHLER.md` nach „Behoben".
   vergleicht jetzt Original gegen `sensor_lag`. Offen und nicht angefasst:
   bei Δt = 30/60 s läuft auch das Modell selbst weg (E. coli pO2 154/209 %,
   Pichia 360/2764 % nach 2 h) — kein Messwert-, sondern ein Schrittweitenthema.
+- **F-03** Index-Verzug an vier Stellen behoben (Feed-P E. coli, Begasungs-P
+  Pichia, `QCO2max` und `OTRmax` beider Modelle). **Referenztest:
+  Entscheidung des Anwenders (30.11.2026)** — nicht lockern. Jede Behebung,
+  die den MATLAB-Referenzlauf ändert, steht in einer eigenen kleinen Methode
+  (`_measurements`, `_transfer_capacities`); `tests/matlab_arithmetic.py`
+  (`MatlabEscherichiaColi`, nicht registriert) überschreibt genau diese mit
+  MATLABs Arithmetik. Die Referenztests und
+  `tools/verification_record.py translation` rechnen mit dieser Klasse und
+  ergeben das Protokoll von 3.0.1 auf die Stelle; ohne Argument misst das
+  Werkzeug das ausgelieferte Modell (Tabelle „Since version 3.1.0").
+  **Regel für künftige Behebungen:** ändert eine den Referenzlauf, kommt sie
+  in eine eigene Methode und ihr Original als Überschreibung nach
+  `matlab_arithmetic.py` — keine Toleranz anfassen. Der Musterscan
+  (Wert bei `[i]` geschrieben, in den nächsten Zeilen bei `[prev]` gelesen)
+  fand sonst nur PID-Differenzen, Integratoren, durchgehend verzögerte
+  Blöcke (Pichias Regler, der OTR-Block, `CER` aus `OUR[prev]` — in beiden
+  Modellen gleich) und die Klemmen auf den vorigen Schritt: `thetaL`
+  (kommentiert) und **OTR — neu als F-34**, wie F-05. Beim Testen gelernt:
+  Pichias Begasungsregler sitzt beim mitgelieferten Sollwert 20 % am
+  Anschlag, der P-Anteil ändert dort nichts; Tests nehmen 80 %.
+  `test_a_resumed_run_is_not_inoculated_a_second_time` prüfte „`cXL` wächst
+  im Schritt nach dem Neuladen" — in der ersten Minute schwingt pO2 bei
+  Projekt 716 zwischen 0 und 300 %, und F-03 verschob Schritt 21 in ein
+  Tal ohne Sauerstoff, in dem die Lauge verdünnt. Jetzt: der Schritt nach
+  dem Neuladen gleicht dem des ununterbrochenen Laufs auf 1e-9.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
@@ -2226,8 +2251,9 @@ Kopieren der `.db` ohne WAL sind sie verloren.
   numba ist damit nicht nötig — 24 h Prozesszeit rechnen in 2,3 s.
 - **MATLAB-Eigenheiten werden wörtlich übersetzt, nicht repariert.** Wo das
   Original einen Wert bei `idx` schreibt und im nächsten Ausdruck den bei
-  `idx-1` liest, steht im Python-Code `# MATLAB lag`. Eine Korrektur vor dem
-  Referenzlauf würde jede Abweichung unzuordenbar machen.
+  `idx-1` liest, stand im Python-Code `# MATLAB lag`. Eine Korrektur vor dem
+  Referenzlauf würde jede Abweichung unzuordenbar machen. **Seit 3.1.0
+  behoben (F-03)**, siehe „Behobene MATLAB-Fehler in 3.1.0".
 
   **Vier Ausnahmen, alle in der Begasung und alle außerhalb des verifizierten
   Fensters.** Verifiziert ist der *Lauf*, nicht die Datei: Projekt 716 fährt

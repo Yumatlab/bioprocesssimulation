@@ -29,6 +29,7 @@ from biofermentation.organisms import (
     discover_organisms,
     get_organism,
 )
+from matlab_arithmetic import MatlabEscherichiaColi
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_DB = REPO_ROOT / "src" / "biofermentation" / "resources" / "SimulationAppDB_template.db"
@@ -317,8 +318,16 @@ def test_a_resumed_run_is_not_inoculated_a_second_time(registry, tmp_path):
     assert resumed.p.f_Inoc == 1
     assert resumed.a.inoc_occ == 1, "the stored biomass says it has happened"
 
+    # The step after reopening is the step the unbroken run takes. Not "cXL
+    # grew": in the first minute pO2 swings between 0 and 300 %, and in a
+    # step without oxygen the alkali pump dilutes the culture — F-03 moved
+    # step 21 into such a trough. A second inoculation would put cXL0 back.
     model.calculate_step(resumed)
-    assert float(resumed.v.cXL[resumed.idx]) > grown, "the culture kept growing"
+    get_organism("escherichia_coli").calculate_step(state)
+    assert float(resumed.v.cXL[resumed.idx]) == pytest.approx(
+        float(state.v.cXL[state.idx]), rel=1e-9
+    ), "the culture went on as if never saved"
+    assert abs(float(resumed.v.cXL[resumed.idx]) - grown) < 0.01 * grown
 
 
 def test_a_resumed_run_recovers_when_the_culture_went_in(registry, tmp_path):
@@ -451,6 +460,13 @@ def test_the_database_knows_every_variable_the_models_compute(registry):
 # through zero, which makes a relative bound meaningless — they get an
 # absolute one. Every bound has at least a factor of two of margin.
 
+# The model under comparison is MatlabEscherichiaColi (matlab_arithmetic.py):
+# the shipped model with MATLAB's arithmetic put back where a fix of 3.1.0
+# changes the reference run (F-02, F-03). That keeps these tolerances what
+# they were measured to be for the translation; what the fixes change against
+# MATLAB is measured in docs/verification_escherichia_coli.md, "Since version
+# 3.1.0", and the fixes themselves are tested in test_matlab_fixes.py.
+
 # Balance equations and slow states. A translation error shows here first.
 PRIMARY_COLUMNS = ["cXL", "cS1L", "pHL", "thetaL", "VL"]
 # Fast oxygen transfer loop and the controllers driving it.
@@ -501,7 +517,7 @@ def test_ecoli_matches_matlab_reference(registry):
     # cXL is 0 for the first two rows and 3.0 in the third: inoculation was
     # switched on during the run, not before it.
     p = dict(p) | {"f_InocStart": 0.0, "f_Inoc": 0.0, "deltatsec": 2.0}
-    model = get_organism("escherichia_coli")
+    model = MatlabEscherichiaColi()
     state = build_state(p, model, dt=dt)
 
     # variableID 61 is "t"; operatorID 1 is ">=".
@@ -568,7 +584,7 @@ def test_ecoli_agrees_to_nine_digits_at_the_start(registry):
     reference, p, meta = _reference("ecoli")
     dt = float(meta["deltat"])
     p = dict(p) | {"f_InocStart": 0.0, "f_Inoc": 0.0}
-    model = get_organism("escherichia_coli")
+    model = MatlabEscherichiaColi()
     state = build_state(p, model, dt=dt)
     for step in range(12):
         if step == int(float(meta["inoculation_step"])):

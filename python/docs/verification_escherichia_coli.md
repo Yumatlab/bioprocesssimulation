@@ -21,7 +21,8 @@ tests would notice anything.
 
 Worse: in more than two dozen places the MATLAB original writes a value at `idx`
 and reads the one at `idx-1` in the next expression. These peculiarities have
-deliberately been taken over literally (marked in the code as `# MATLAB lag`).
+deliberately been taken over literally (marked in the code as `# MATLAB lag`
+up to version 3.0.1; 3.1.0 fixes them, see "Since version 3.1.0").
 If one of them had been translated the wrong way round, that would go undetected
 without a reference run.
 
@@ -313,25 +314,66 @@ python tools/verification_record.py
 pytest tests/test_organisms.py -k reference
 ```
 
+From 3.1.0 on, the same record comes from the current version too:
+`python tools/verification_record.py translation`.
+
 ## Since version 3.1.0
 
-Fixes of errors inherited from MATLAB that change the record of 3.0.1, each
-measured with `tools/verification_record.py` before and after. A fix that is
-not listed here leaves the record unchanged to the digit (F-07, F-04, F-05,
-F-10, F-08; see `changes_from_matlab.md`).
+Version 3.1.0 fixes errors inherited from MATLAB, and two of the fixes change
+the reference run: F-02 (the measurements follow the process) and F-03
+(`QCO2max` and `OTRmax` read the step they are computed in). The others
+(F-07, F-04, F-05, F-10, F-08) leave it unchanged to the digit.
 
-| Fix | Quantities | 3.0.1 (rel., 0–903) | Now (rel., 0–903) | abs., now |
-|---|---|---:|---:|---:|
-| F-02, measurements follow the process | `pHLm` | 8.7e-12 | 1.2e-01 | 9.0e-01 |
-| | `thetaLm` | 2.0e-12 | 1.8e-03 | 5.7e-02 |
-| | `pO2m` | 3.1e-11 | 9.1e-01 | 9.1e+01 |
-| | `cS1Lm` | 9.5e-14 | 8.8e-02 | 8.8e-01 |
+**What the reference tests compare now.** Not the shipped model but
+`MatlabEscherichiaColi` in `tests/matlab_arithmetic.py`: the shipped model
+with MATLAB's arithmetic put back in exactly the two methods these fixes live
+in, `_measurements` and `_transfer_capacities`. Measured with
+`python tools/verification_record.py translation`, that class gives the
+record of 3.0.1 above to the digit. The tolerances therefore stay the ones
+measured for the translation, and an index slip anywhere else would still
+show. Loosening them to fit the fixed model would have hidden exactly that:
+the effect of F-03 *is* an index slip of one step, and it is as large as the
+tolerances would have had to become.
 
-F-02: the MATLAB run recorded the measurements frozen; this model now lets
-them follow the process with their time constants, so the difference is the
-size of the process's own change. Nothing in *E. coli* reads a measured
-series, and every other quantity of the record is unchanged to the digit.
-The reference test never compared the measured quantities.
+**The shipped model against MATLAB**, measured with
+`python tools/verification_record.py` on 30.11.2026 — the difference the
+fixes make on purpose:
+
+| Quantity | 3.0.1 (rel., 0–903) | 3.1.0 (rel., 0–903) | 3.1.0 (abs., 0–903) | 3.1.0 (rel., 0–12) | from |
+|---|---:|---:|---:|---:|---|
+| `cXL` | 4.9e-07 | 5.6e-05 | 1.9e-04 | 1.0e-07 | F-03 |
+| `cS1L` | 2.8e-07 | 3.7e-05 | 3.5e-04 | 6.5e-08 | F-03 |
+| `cS3L` | 4.1e-04 | 9.8e-03 | 1.9e-05 | 1.2e-03 | F-03 |
+| `pHL` | 2.1e-06 | 1.5e-03 | 1.0e-02 | 1.3e-07 | F-03 |
+| `thetaL` | 1.1e-06 | 1.4e-05 | 4.6e-04 | 2.9e-07 | F-03 |
+| `VL` | 1.0e-10 | 4.1e-05 | 4.2e-04 | 4.6e-15 | F-03 |
+| `pHLm` | 8.7e-12 | 1.2e-01 | 9.0e-01 | 1.6e-02 | F-02 |
+| `thetaLm` | 2.0e-12 | 1.8e-03 | 5.7e-02 | 1.6e-04 | F-02 |
+| `pO2m` | 3.1e-11 | 9.1e-01 | 9.1e+01 | 3.5e-02 | F-02 |
+| `cS1Lm` | 9.5e-14 | 8.8e-02 | 8.8e-01 | 1.3e-04 | F-02 |
+| `pO2` | 6.4e-04 | 2.2e-02 | 6.2e-01 | 1.3e-03 | F-03 |
+| `cOL` | 8.9e-04 | 3.0e-02 | 1.1e-04 | 1.5e-03 | F-03 |
+| `OUR` | 8.7e-05 | 3.1e-03 | 2.9e-03 | 6.9e-05 | F-03 |
+| `OTR` | 2.0e-03 | 1.8e-01 | 1.3e-01 | 1.1e-01 | F-03 |
+| `kLa` | 2.1e-03 | 7.4e-02 | 8.3e+00 | 2.5e-13 | F-03 |
+| `NSt` | 1.4e-03 | 5.1e-02 | 2.6e+01 | 0 | F-03 |
+| `xOG` | 7.5e-05 | 8.4e-03 | 1.7e-03 | 1.6e-03 | F-03 |
+| `RQ` | 3.9e-02 | 5.0e-03 | 5.4e-03 | 0 | F-03 |
+| `CTR` | 1.8e-02 | 5.9e-02 | 2.2e-02 | 2.4e-05 | F-03 |
+| `FT2` | 0 | 1.0e+00 | 2.5e-01 | 0 | F-03 |
+| `QO2max` | 1.0e-10 | 4.1e-05 | 2.6e-03 | 1.8e-15 | F-03 |
+| `FR1` | 9.4e-08 | 1.5e-05 | 5.9e-07 | 0 | F-03 |
+
+`pG`, `FnG` and `FT1` are still identical. F-03 acts on the oxygen loop
+first: `OTRmax` uses this step's kLa, the agitation controller sees a
+different pO2 and turns the stirrer differently (`NSt`, `kLa`). Through
+growth and the CO2 balance that reaches the pH, which sits on the dead band
+of its controller (see "Why there can be no global tolerance"): the acid
+pump `FT2` switches at other steps, and from there the volume and the
+balances differ. `RQ` is the one quantity closer to MATLAB than before.
+F-02: the MATLAB run recorded the measurements frozen; the model now lets
+them follow the process, so the difference is the size of the process's own
+change.
 
 ## Pichia pastoris
 

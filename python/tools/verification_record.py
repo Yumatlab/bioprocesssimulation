@@ -8,7 +8,14 @@ deviation over the comparison window and over the first twelve steps.
 The output is a Markdown table for docs/verification_escherichia_coli.md, so
 that the record of a version is measured, not copied from an older one:
 
-    python tools/verification_record.py
+    python tools/verification_record.py              # the shipped model
+    python tools/verification_record.py translation  # MATLAB's arithmetic
+
+"translation" runs `MatlabEscherichiaColi` from tests/matlab_arithmetic.py,
+the shipped model with MATLAB's arithmetic put back where a fix of 3.1.0
+changes the reference run. It is what the reference tests compare, and it
+has to give the record of 3.0.1 to the digit. The default measures the model
+as shipped, which is the table "Since version 3.1.0".
 
 Needs pandas (development dependency) and the files in
 tests/reference_data/.
@@ -22,6 +29,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 from biofermentation import __version__  # noqa: E402
 from biofermentation.control import (  # noqa: E402
@@ -34,6 +42,7 @@ from biofermentation.control import (  # noqa: E402
 from biofermentation.core.runner import build_state  # noqa: E402
 from biofermentation.db.models import Condition, Phase  # noqa: E402
 from biofermentation.organisms import discover_organisms, get_organism  # noqa: E402
+from matlab_arithmetic import MatlabEscherichiaColi  # noqa: E402
 
 REFERENCE_DIR = ROOT / "tests" / "reference_data"
 
@@ -47,7 +56,7 @@ GROUPS = {
 FIRST_STEPS = 12
 
 
-def run():
+def run(translation: bool = False):
     """The reference run as the test runs it. Returns (state, reference, end)."""
     series = pd.read_csv(REFERENCE_DIR / "ecoli_reference.csv.gz")
     parameters = pd.read_csv(REFERENCE_DIR / "ecoli_reference_p.csv")
@@ -61,7 +70,7 @@ def run():
 
     discover_organisms()
     p = dict(p) | {"f_InocStart": 0.0, "f_Inoc": 0.0, "deltatsec": 2.0}
-    model = get_organism("escherichia_coli")
+    model = MatlabEscherichiaColi() if translation else get_organism("escherichia_coli")
     state = build_state(p, model, dt=dt)
     phase = Phase(
         processID=1,
@@ -97,8 +106,15 @@ def deviation(ours: np.ndarray, theirs: np.ndarray) -> tuple[float, float]:
 
 
 def main() -> int:
-    state, reference, end = run()
-    print(f"Version {__version__}, steps 0 to {end}, first {FIRST_STEPS} steps separately.\n")
+    translation = sys.argv[1:] == ["translation"]
+    if sys.argv[1:] and not translation:
+        print(__doc__)
+        return 2
+    state, reference, end = run(translation)
+    what = "MATLAB's arithmetic (translation)" if translation else "the shipped model"
+    print(
+        f"Version {__version__}, {what}, steps 0 to {end}, first {FIRST_STEPS} steps separately.\n"
+    )
     for title, columns in GROUPS.items():
         print(f"#### {title}\n")
         dash = "\u2013"  # the range dash of the tables in the report

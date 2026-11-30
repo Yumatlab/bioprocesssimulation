@@ -283,7 +283,64 @@ MATLAB run, which recorded them frozen — over steps 0–903 now up to
 1.2·10⁻¹ (`pHLm`), 1.8·10⁻³ (`thetaLm`), 9.1·10⁻¹ (`pO2m`) and 8.8·10⁻²
 (`cS1Lm`) relative, against 10⁻¹¹ in 3.0.1. Every other quantity of the
 record is unchanged to the digit. The reference test never compared the
-measured quantities, so it needed no change.
+measured quantities; the record of the translation is measured from
+`tests/matlab_arithmetic.py`, which puts the original arithmetic back (see
+section 1.16).
+
+### 1.16 Values read in the step they are computed in — 3.1.0 (F-03)
+
+**MATLAB:** in four places a value is computed at `idx` and read at `idx-1`
+in the next expression, next to values of `idx` — one formula mixing two
+steps:
+
+- the P part of the *E. coli* feed controller read the control error of the
+  previous step, its I and D part that of this step;
+- the P part of the *Pichia* aeration controller, the same;
+- `QCO2max`, the CO2 supply, was derived from the previous step's O2 supply
+  `QO2max`, one line after this step's had been computed (both organisms);
+- `OTRmax` multiplied the previous step's kLa with this step's oxygen
+  saturation (both organisms).
+
+**Now:** each reads the step it is computed in. Every other controller of
+*E. coli* already did. A search of both models for the pattern found no
+further place where one formula mixes the two steps; the controllers of
+*Pichia* that read the previous step throughout and the balances that read
+the previous state are consistent and left as they are.
+**Why:** the value of the previous step next to values of this step is not a
+modelling choice but an index slip — a 2-second delay in one term of a
+formula and not in the others.
+**Effect (measured):** two hours from inoculation, pO2 RMS against the
+setpoint of 20 % before → after:
+
+| Run | before | after |
+|---|---:|---:|
+| *E. coli* 716, pO2 via agitation (shipped) | 8.65 | 8.18 |
+| *E. coli* 716, aeration | 5.18 | 5.17 |
+| *E. coli* 716, gasmix | 16.41 | 16.51 |
+| *E. coli* 716, manual or feed mode | 15.50 | 15.51 |
+| *Pichia* 519, agitation | 93.31 | 93.29 |
+| *Pichia* 519, aeration | 55.34 | 55.36 |
+
+The fast oxygen loop answers a step earlier and differs in its phase; the
+biomass after two hours is 0.4 % higher with agitation (5.830 against
+5.805 g/l). The controllers: *E. coli* with a closed-loop feed (glucose
+setpoint 2 g/l from 1 g/l) holds it with an RMS of 0.3290 against 0.3309 g/l;
+*Pichia*'s aeration controller, which at the shipped setpoint sits at its
+stop, at a setpoint of 80 % has an RMS of 10.14 against 10.26 (9.70 with the
+controller fix alone — the oscillating loop does not add up). Without a
+closed-loop feed and with the shipped setpoints the controller fixes change
+no number.
+**Verification:** `QCO2max` and `OTRmax` change the MATLAB reference run —
+the oxygen loop first, through the agitation controller, and from it the pH
+near the dead band of its controller, so the acid pump switches at other
+steps. Over steps 0–903 the balances now differ by up to 1.5·10⁻³ (`pHL`)
+instead of 2.1·10⁻⁶; the full record is in `verification_escherichia_coli.md`,
+"Since version 3.1.0". The reference tests are **not loosened**: they compare
+`MatlabEscherichiaColi` (`tests/matlab_arithmetic.py`), the shipped model with
+MATLAB's indices put back in `_transfer_capacities` and MATLAB's lag in
+`_measurements` — the two methods these fixes live in. With them the record
+of 3.0.1 comes out to the digit (measured), so the rest of the model is the
+verified translation.
 
 ---
 
@@ -339,8 +396,8 @@ taken for one:
 The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2 — among them the controller states lost on
 reopening (F-12). Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
-1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14) and
-F-02 (section 1.15). Each one that is fixed moves into this document with its
+1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
+F-02 (section 1.15) and F-03 (section 1.16). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

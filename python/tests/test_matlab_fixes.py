@@ -14,6 +14,7 @@ import pytest
 from biofermentation.core.runner import build_state, run_steps
 from biofermentation.db import load_phases
 from biofermentation.organisms import discover_organisms, get_organism
+from matlab_arithmetic import MatlabEscherichiaColi, matlab_lag
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_DB = REPO_ROOT / "src" / "biofermentation" / "resources" / "SimulationAppDB_template.db"
@@ -385,12 +386,6 @@ def test_with_the_gas_off_elsewhere_only_the_shown_flows_change(organism, projec
 MEASURED = {"pHLm": "pHL", "thetaLm": "thetaL", "pO2m": "pO2", "cS1Lm": "cS1L"}
 
 
-def _matlab_lag(current_value, previous_value, tau, dt):
-    """Additional_functions/meas_transfer_function.m, dt passed in hours."""
-    T = dt / 3600
-    return previous_value + (T / tau) * (current_value - previous_value)
-
-
 def _uncapped_lag(current_value, previous_value, tau, dt):
     """`sensor_lag` as it stood before 3.1.0, without the cap at 1."""
     return previous_value + (dt / (tau / 3600.0)) * (current_value - previous_value)
@@ -419,7 +414,7 @@ def test_the_lags_differ_by_the_conversion_squared():
     from biofermentation.organisms.shared import sensor_lag
 
     dt = 2 / 3600  # hours, as the state carries it
-    frozen = _matlab_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
+    frozen = matlab_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
     moving = sensor_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
 
     assert frozen < 1e-7, "the original freezes the measurement"
@@ -442,7 +437,7 @@ def test_ecoli_measurements_follow_the_process():
 
 def test_with_matlab_the_ecoli_measurements_stood_still(monkeypatch):
     """The counter-check: the original arithmetic on the same run."""
-    run = _measured_run(monkeypatch, _matlab_lag)
+    run = _measured_run(monkeypatch, matlab_lag)
     for measured, true in MEASURED.items():
         moved = np.max(np.abs(run[measured] - run[measured][0]))
         gap = np.max(np.abs(run[true] - run[measured][0]))
@@ -452,7 +447,7 @@ def test_with_matlab_the_ecoli_measurements_stood_still(monkeypatch):
 
 def test_the_lag_fix_moves_nothing_but_the_measured_series(monkeypatch):
     fixed = _measured_run()
-    old = _measured_run(monkeypatch, _matlab_lag)
+    old = _measured_run(monkeypatch, matlab_lag)
     assert fixed.keys() == old.keys()
     for name in fixed:
         if name in MEASURED:
@@ -484,3 +479,79 @@ def test_a_step_longer_than_tau_cannot_make_a_sensor_overshoot(organism, project
         high = max(values[0], np.nanmax(process))
         assert np.all(np.isfinite(values)), measured
         assert np.all((values >= low - 1e-9) & (values <= high + 1e-9)), measured
+
+
+# ------------------------------------ F-03: values read a step too late --
+#
+# MATLAB computed a value at idx and read it at idx - 1 in the next
+# expression. Fixed where that mixed two steps in one formula: the P part of
+# the E. coli feed controller and of the Pichia aeration controller (I and D
+# read idx), and QCO2max and OTRmax in both organisms. QCO2max and OTRmax
+# change the reference run; the reference tests put MATLAB's indices back
+# through MatlabEscherichiaColi and still pass at their old tolerances, which
+# is the proof that nothing else moved.
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_transfer_capacities_read_the_step_they_are_computed_in(organism, project):
+    state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0)
+    for _ in range(200):
+        run_steps(state, model, 1)
+        i, p, v = state.idx, state.p, state.v
+        assert v.QCO2max[i] == v.QO2max[i] * p.MCO2 / p.MO2
+        assert v.OTRmax[i] == v.kLa[i] * state.a.cOLmax
+
+
+def _with_matlab_capacities(organism: str):
+    base = type(get_organism(organism))
+
+    class Original(base):
+        _transfer_capacities = MatlabEscherichiaColi._transfer_capacities
+
+    return Original()
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_with_matlab_the_capacities_trailed_by_a_step(organism, project):
+    """The counter-check, and that the agitation loop makes it matter."""
+    state, model = _state(
+        organism, project, model=_with_matlab_capacities(organism), f_Inoc=1.0, f_InocStart=1.0
+    )
+    run_steps(state, model, 200)
+    v, p, i = state.v, state.p, state.idx
+    assert v.QCO2max[i] == v.QO2max[i - 1] * p.MCO2 / p.MO2
+    fixed, _ = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0)
+    run_steps(fixed, get_organism(organism), 200)
+    assert not np.array_equal(fixed.v.OTRmax[: i + 1], v.OTRmax[: i + 1])
+
+
+def test_the_ecoli_feed_controller_reads_one_step():
+    """P, I and D all from ce_feedR1[idx], as in every other E. coli loop."""
+    state, model = _state(
+        "escherichia_coli",
+        716,
+        f_Inoc=1.0,
+        f_InocStart=1.0,
+        f_feed=1.0,
+        Mode_feed=1.0,
+        R_feed=1.0,
+        cS1L0=1.0,
+        cS1Lw=2.0,
+    )
+    for _ in range(100):
+        run_steps(state, model, 1)
+        a, i = state.a, state.idx
+        assert a.cP_feedR1 == a.ce_feedR1[i] * state.p.KP_feedR1
+    assert np.max(np.abs(np.diff(state.a.ce_feedR1[: state.idx + 1]))) > 0, "the error moved"
+
+
+def test_the_pichia_aeration_controller_reads_one_step():
+    """pO2w = 80 %: the shipped 20 % leaves the controller at its stop."""
+    state, model = _state(
+        "pichia_pastoris", 519, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=2.0, pO2w=80.0
+    )
+    for _ in range(300):
+        run_steps(state, model, 1)
+        a, i = state.a, state.idx
+        assert a.cP_aeration == a.ce_aeration[i] * state.p.KP_aeration
+    assert np.max(np.abs(np.diff(state.a.ce_aeration[: state.idx + 1]))) > 0, "the error moved"

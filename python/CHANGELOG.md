@@ -45,6 +45,15 @@ digit.
   initial value for the whole run. Nothing in the model reads them, so only
   these four series change — and in the verification record exactly these
   four now differ from MATLAB, on purpose.
+- **F-03** Four places that computed a value and read the previous step's
+  in the next formula now read their own step: the P part of the *E. coli*
+  feed controller and of the *Pichia* aeration controller, and the CO2
+  supply and largest oxygen transfer of both organisms. The oxygen loop
+  answers a step earlier (pO2 RMS with agitation 8.65 → 8.18). This changes
+  the *E. coli* reference run as a whole; the reference tests compare the
+  model with MATLAB's arithmetic put back in the two methods the fixes live
+  in (`tests/matlab_arithmetic.py`), which gives the 3.0.1 record to the
+  digit, and the tolerances stay as they were.
 
 ### Fixed (errors of the port)
 

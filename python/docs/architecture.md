@@ -95,11 +95,15 @@ did not touch. NaN slots are filtered out before every database write — **NaN 
 never stored**, because MATLAB wrote 0 there, which turned "not measured" into a
 measured zero.
 
-**MATLAB peculiarities are translated literally.** Where the original writes at
-`idx` and reads `idx-1` in the next expression, the code says `# MATLAB lag`.
-There are exactly **four** deliberate exceptions, all in the aeration, all
-outside the verified window, each one measured individually. They are in
-`CLAUDE.md` with a reason and a measured value.
+**MATLAB peculiarities were translated literally up to version 3.0.1.** Where
+the original writes at `idx` and reads `idx-1` in the next expression, the
+code said `# MATLAB lag`; the exceptions of the port are in `CLAUDE.md` with a
+reason and a measured value. Version 3.1.0 fixes errors inherited from MATLAB
+(`FEHLER.md`, `changes_from_matlab.md`). A fix that changes the MATLAB
+reference run lives in a method of its own (`_measurements`,
+`_transfer_capacities`), and `tests/matlab_arithmetic.py` overrides exactly
+those with the original arithmetic: the reference tests compare that class,
+so they keep verifying the translation at the tolerances measured for it.
 
 ---
 
