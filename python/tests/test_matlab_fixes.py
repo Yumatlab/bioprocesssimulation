@@ -736,3 +736,48 @@ def test_the_stirrer_integral_stays_in_its_own_unit():
 def test_at_the_shipped_setpoint_the_upper_bound_never_acts():
     """Below 1 throughout, so the old bound of 1500 gave the same numbers."""
     assert _agitation(20.0, 3600) < 1.0
+
+
+# ----------------------- F-11: cooling water beyond its maximum flow --
+#
+# In automatic temperature control the cooling flow is (yC/100)·mdotCmax·10.
+# MATLAB never held it at mdotCmax: E. coli's only limit on yC is a lower one,
+# Pichia's caps yC at 100 and the factor 10 comes after. Cooling from 37 to
+# 30 °C asked for up to 8694 kg/h against 1500. The factor itself stays — it
+# acts as part of the slave gain, and without it the loop holds worse.
+
+COOL_DOWN = dict(thetaL0=37.0, thetaD0=37.0, thetaLw=30.0)
+
+
+def _cooling(organism, project, steps, **parameters):
+    state, model = _state(organism, project, f_Inoc=1.0, f_InocStart=1.0, **parameters)
+    flows = []
+    for _ in range(steps):
+        run_steps(state, model, 1)
+        flows.append(state.a.mdotC)
+    return np.array(flows), float(state.p.mdotCmax)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_cooling_flow_stays_within_its_maximum(organism, project):
+    flows, maximum = _cooling(organism, project, 600, **COOL_DOWN)
+    assert flows.max() == maximum, "the limit acted"
+    assert flows.min() >= 0.0
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_in_a_normal_run_the_cooling_limit_never_acts(organism, project):
+    """Below the maximum throughout, so the run is the old one to the digit.
+
+    Measured as well: twelve two-hour runs and both verification records
+    unchanged.
+    """
+    flows, maximum = _cooling(organism, project, 3600)
+    assert flows.max() < maximum
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_negative_cooling_gain_does_not_heat(organism, project):
+    """MATLAB's comment names KP = -10; with it the flow would turn negative."""
+    flows, _ = _cooling(organism, project, 300, KP_temp2c=-10.0, **COOL_DOWN)
+    assert flows.min() >= 0.0

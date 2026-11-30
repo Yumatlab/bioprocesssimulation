@@ -437,6 +437,26 @@ the stirrer to its maximum at every dip of pO2 — 18 % of the time at the
 shipped setpoint. With the switch on the integral goes negative and the kicks
 no longer reach (0.3 %).
 
+### 1.21 The cooling water flow held at its maximum — 3.1.0 (F-11)
+
+**MATLAB:** in automatic temperature control the cooling flow is
+`(yC/100) · mdotCmax · 10`. The heating branch caps its output at 100 %; the
+cooling branch of *E. coli* has only a lower limit at −100, written for the
+negative gain its comment names (`KP = -10`) while the data carry
+`KP_temp2c` = +10, and *Pichia* caps `yC` at 100 with the factor 10 after
+it. Either way nothing held the flow at `mdotCmax`.
+**Now:** the flow is held within [0, `mdotCmax`]. The factor 10 stays.
+**Why:** a flow above its maximum is not a flow the vessel can deliver. The
+factor 10 is explained nowhere — the thesis carries only the code — but it
+acts as part of the gain of the slave controller, and measured without it
+the loop holds its temperature worse (eight hours, RMS *E. coli* 0.128 →
+0.160 K, *Pichia* 1.563 → 1.648 K). So it is kept, and called what it does.
+**Effect (measured):** in a normal run the flow stays below 590 kg/h and
+nothing changes — twelve two-hour runs and both verification records are
+the same to the digit. Cooling from 37 to 30 °C asked for up to 8694 kg/h
+against a maximum of 1500; now 1500, with the temperature practically the
+same (RMS 1.812 → 1.815 K over two hours).
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -494,8 +514,9 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
-F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20); F-09 is in
-section 3, since it changes the database and no run. Each one that is fixed moves into this document with its
+F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20), F-11
+(section 1.21); F-09 is in section 3, since it changes the database and no
+run. Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

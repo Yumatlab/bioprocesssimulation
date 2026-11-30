@@ -679,8 +679,15 @@ class EscherichiaColi(OrganismModel):
                 if yC < -100:
                     yC = -100.0
                 a.mdotH = 0.0
-                # The factor 10 is in the original.
-                a.mdotC = (yC / 100) * p.mdotCmax * 10
+                # F-11 (FEHLER.md), fixed in 3.1.0: the flow is held within
+                # [0, mdotCmax]. MATLAB had no upper limit — its clamp is a
+                # lower one, written for the negative gain its comment names,
+                # while the data carry KP_temp2c = +10 — so cooling down from
+                # 37 to 30 °C asked for 8694 kg/h against a maximum of 1500.
+                # The factor 10 is in the original and stays: nowhere
+                # explained, it acts as part of the slave gain; without it the
+                # loop holds its temperature worse (measured, FEHLER.md).
+                a.mdotC = clamp((yC / 100) * p.mdotCmax * 10, 0.0, p.mdotCmax)
         return PH
 
     def _temperature_system(self, state: SimulationState, prev: int, PH: float):

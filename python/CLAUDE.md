@@ -1393,6 +1393,15 @@ Zeile in `FEHLER.md` nach „Behoben".
   Kategorie „Flags" sichtbar ist. Fest eingetragene Parameterzahlen in fünf
   Tests um 1 bzw. 2 kleiner (E.-coli-Modell 254, Projekt 519: 283).
   `test_nothing_reads_the_dead_parameters` prüft die Grundlage der Liste.
+- **F-11** Kühlwasser: `clamp(yC/100·mdotCmax·10, 0, mdotCmax)` in beiden
+  Modellen. Die Masterarbeit (`additional_files/Iff_Mastersthesis.pdf`)
+  enthält zur Temperaturregelung nur den Quelltext im Anhang, keine
+  Begründung für den Faktor 10. Entschieden nach Messung: Faktor bleibt
+  (Verstärkung, ohne ihn schlechter), Obergrenze kommt (physikalisch). Im
+  Normalbetrieb höchstens 590 kg/h → bitgleich. Szenario für Tests:
+  Abkühlen 37 → 30 °C (`thetaL0`, `thetaD0`, `thetaLw`). E. coli und Pichia
+  unterscheiden sich weiter in der `yC`-Klemme (E. coli nur unten bei −100,
+  Pichia `min(100, …)`); nach der Flussgrenze ohne Wirkung.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen

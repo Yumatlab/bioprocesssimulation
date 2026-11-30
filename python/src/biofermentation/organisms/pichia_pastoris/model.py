@@ -689,7 +689,14 @@ class PichiaPastoris(OrganismModel):
                 # min, not max: E. coli clamps at -100 instead.
                 yC = min(100.0, -yDJ * p.KP_temp2c)
                 a.mdotH = 0.0
-                a.mdotC = (yC / 100) * p.mdotCmax * 10
+                # F-11 (FEHLER.md), fixed in 3.1.0: the flow is held within
+                # [0, mdotCmax]. yC is limited to 100, but the factor 10 after
+                # it let the flow reach ten times its maximum: cooling down
+                # from 37 to 30 °C asked for 8687 kg/h against 1500. The factor
+                # is in the original and stays: nowhere explained, it acts as
+                # part of the slave gain; without it the loop holds its
+                # temperature worse (measured, FEHLER.md).
+                a.mdotC = clamp((yC / 100) * p.mdotCmax * 10, 0.0, p.mdotCmax)
         return PH
 
     def _temperature_system(self, state: SimulationState, prev: int, PH: float):

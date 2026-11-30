@@ -67,7 +67,12 @@ verified state before that is version 3.0.1.
   the parameter dialog offered them. They are removed from a user's database
   at start, with a copy first.
 
-These eleven leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-11** The cooling water flow in automatic temperature control is held
+  at its maximum; cooling from 37 to 30 °C used to ask for 5.8 times it. The
+  factor 10 of the original stays, as part of the controller gain. In a normal
+  run the limit is never reached.
+
+These twelve leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)
