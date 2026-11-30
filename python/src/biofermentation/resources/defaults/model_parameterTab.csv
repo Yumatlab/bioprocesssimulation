@@ -81,7 +81,6 @@ model_parameterID,modelID,parameterID,value,description
 21690,1,108,0.0,Signal for cooling
 21691,1,109,0.0,Signal for harvest to be turned on/off
 21692,1,110,0.0,Signal for feed to be turned on/off
-21693,1,112,0.0,Signal for open-loop feed control with reservoir 1
 21694,1,114,10000.0,Gain of P part of pH master controller
 21695,1,115,1.0,Gain of P part of acid pH slave controller
 21696,1,116,-1.0,Gain of P part of base pH slave controller
@@ -342,8 +341,6 @@ model_parameterID,modelID,parameterID,value,description
 22515,2,108,1.0,Signal for cooling
 22516,2,109,0.0,Signal for harvest to be turned on/off
 22517,2,110,0.0,Signal for feed to be turned on/off
-22518,2,112,0.0,Signal for open-loop feed control with reservoir 1
-22519,2,113,0.0,Signal for open-loop feed control with reservoir 2
 22520,2,114,10000.0,Gain of P part of pH master controller
 22521,2,115,1.0,Gain of P part of acid pH slave controller
 22522,2,116,-1.0,Gain of P part of base pH slave controller
@@ -621,8 +618,6 @@ model_parameterID,modelID,parameterID,value,description
 23141,5,108,1.0,Signal for cooling
 23142,5,109,0.0,Signal for harvest to be turned on/off
 23143,5,110,0.0,Signal for feed to be turned on/off
-23144,5,112,0.0,Signal for open-loop feed control with reservoir 1
-23145,5,113,0.0,Signal for open-loop feed control with reservoir 2
 23146,5,114,10000.0,Gain of P part of pH master controller
 23147,5,115,1.0,Gain of P part of acid pH slave controller
 23148,5,116,-1.0,Gain of P part of base pH slave controller

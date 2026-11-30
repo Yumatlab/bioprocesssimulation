@@ -109,9 +109,6 @@ parameterID,categoryID,name,tex,unit,tex_unit,type,internal_order,external_order
 108,8,f_cooling,cooling,,,switch,12,812
 109,8,f_harvest,harvest,,,switch,13,813
 110,8,f_feed,feed,,,switch,14,814
-111,8,f_FR3,f_{FR3},,,switch,15,815
-112,8,f_FR1,f_{FR1},,,switch,16,816
-113,8,f_FR2,f_{FR2},,,switch,17,817
 114,9,KP_pH,KP_{pH},,,editfield,1,901
 115,9,KP_pH2a,KP_{pH2a},,,editfield,2,902
 116,9,KP_pH2b,KP_{pH2b},,,editfield,3,903

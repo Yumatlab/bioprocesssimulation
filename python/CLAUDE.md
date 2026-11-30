@@ -1385,6 +1385,14 @@ Zeile in `FEHLER.md` nach „Behoben".
   der ganzen Methode ginge. Szenario, in dem die Obergrenze greift: Sollwert
   115 %, ab Schritt 1661. Die alte Begründung (Untergrenze hält den Rührer
   oben) war falsch, siehe Befund 1 unter „Pichia bleibt außen vor".
+- **F-09** `f_FR1`–`f_FR3` entfernt: in `DEAD_PARAMETERS`, aus dem Template
+  mit `remove_dead_parameters`, CSVs danach mit `seed.export_defaults`
+  neu geschrieben (nur die 11 Zeilen weg), `definition.yaml` von Hand. Anders
+  als `tmax` beim Programmstart auch aus Nutzerdatenbanken
+  (`gui/app.py::_remove_dead_parameters`, Kopie `.pre-cleanup.db`), weil die
+  Kategorie „Flags" sichtbar ist. Fest eingetragene Parameterzahlen in fünf
+  Tests um 1 bzw. 2 kleiner (E.-coli-Modell 254, Projekt 519: 283).
+  `test_nothing_reads_the_dead_parameters` prüft die Grundlage der Liste.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
@@ -1493,7 +1501,7 @@ Füllstände werden in `_volume` geschrieben: E. coli 696–697 (`VL`, `VR1`,
 ### Befunde aus Phase 0
 
 - **`f_FR1`, `f_FR2`, `f_FR3` haben keinen Leser** in `src/` (Suche über den
-  ganzen Baum). Kein Ventil dafür.
+  ganzen Baum). Kein Ventil dafür. (Seit 3.1.0 entfernt, F-09.)
 - **`f_aeration` schaltet in `Mode_pO2` 2 und 3 das Gas nicht ab.**
   `_aeration` kehrt dort sofort zurück (E. coli 474, Pichia 517); Luft, O2 und
   `FnG` schreibt der Regler ohne Blick auf den Hauptschalter (E. coli 419–421,

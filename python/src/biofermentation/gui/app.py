@@ -20,7 +20,12 @@ from ..core.runner import DEFAULT_DT, load_project_state
 from ..core.simulation_runner import SimulationRunner
 from ..db import ensure_columns, ensure_indexes, ensure_template_tables, load_phases
 from ..db.connection import backup_database
-from ..db.repair import PICHIA_FEED_GAINS, add_flags, correct_pichia_feed_gains
+from ..db.repair import (
+    PICHIA_FEED_GAINS,
+    add_flags,
+    correct_pichia_feed_gains,
+    remove_dead_parameters,
+)
 from ..organisms import discover_organisms
 from ..resources import app_icon_path, default_database
 from .settings import load_settings
@@ -100,6 +105,27 @@ def _correct_known_errors(db_path) -> dict:
         return {"changed": {}, "projects": [], "kept": [], "rows": 0}
 
 
+def _remove_dead_parameters(db_path) -> list[str]:
+    """Drop parameters nothing reads from an older database (F-09, FEHLER.md).
+
+    `f_FR1` to `f_FR3` showed as switches in the parameter dialog and did
+    nothing. The shipped template no longer has them; a user's database is a
+    copy taken before. No computation reads them, so removing their values
+    changes no run. A copy is written first, only when there is something to
+    remove; like the other start-up steps it never stops the application from
+    opening. Returns the names removed.
+    """
+    try:
+        found = remove_dead_parameters(db_path)["parameters"]
+        if not found:
+            return []
+        backup_database(db_path, ".pre-cleanup.db")
+        remove_dead_parameters(db_path, dry_run=False)
+        return [entry["name"] for entry in found]
+    except Exception:
+        return []
+
+
 def corrected_gains_note() -> str:
     """The log line for a project whose feed gains were corrected at start."""
     pairs = ", ".join(
@@ -137,6 +163,7 @@ class SimulationApp(QApplication):
         #: What the start-up correction changed; a corrected project says so
         #: in its log when it is opened.
         self._corrections = _correct_known_errors(self.db_path)
+        self._removed_parameters = _remove_dead_parameters(self.db_path)
         # A user's database is a copy of the template taken when they first
         # ran the program; it can be older than the schema this code expects.
         ensure_columns(self.db_path)

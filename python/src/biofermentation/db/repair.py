@@ -126,9 +126,19 @@ def find_corrupted_project_parameters(db_path: Path | str) -> list[dict]:
 #: variable for the x-range of the plot and a tooltip about it — a different
 #: thing with the same name.
 #:
-#: Nothing else in this list yet. A parameter belongs here only once it has
-#: been shown to be unread, not because it looks unused.
-DEAD_PARAMETERS = ("tmax",)
+#: `f_FR1`, `f_FR2`, `f_FR3` (F-09 in FEHLER.md, removed in 3.1.0) are the
+#: other three. "Signal for open-loop feed control with reservoir n": in the
+#: older MATLAB version (matlab/Pichia_pastoris.m) they said whether pump n
+#: ran in an exponential or pulse feed and whether its flow counted in the
+#: dilution. The current source replaced that with `f_feed`, `R_feed` and the
+#: phases and reads them nowhere — neither does this application. Unlike
+#: `tmax` they were in a visible category (Flags), so the parameter dialog
+#: offered three switches that did nothing; the application therefore removes
+#: them from a user's database at start (gui/app.py), not only on request.
+#:
+#: A parameter belongs here only once it has been shown to be unread, not
+#: because it looks unused.
+DEAD_PARAMETERS = ("tmax", "f_FR1", "f_FR2", "f_FR3")
 
 
 def find_dead_parameters(

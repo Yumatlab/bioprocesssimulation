@@ -467,6 +467,7 @@ All of these keep the stored data; none rewrites a value of a stored run.
 | Creating and deleting a project in one transaction, cascade by SQLite | 3.0.0 | **the productive MATLAB database was destroyed this way**: deleting switched foreign keys off and deleted step by step without a transaction |
 | Backup after every save | 3.0.0 | never implemented in MATLAB; the database was corrupted twice |
 | `tmax` removed | 3.0.0 | a parameter nothing read |
+| `f_FR1`, `f_FR2`, `f_FR3` removed, also from a user's database at start (copy `.pre-cleanup.db` first) | 3.1.0 | three switches in the parameter dialog that nothing read (F-09); the older MATLAB version used them for the pumps of exponential and pulse feeds, the current one replaced them with `f_feed`, `R_feed` and the phases |
 | Stored resolution (one step in *n*) | 3.0.0 | file size without changing Δt |
 | Data limit (5 million values) | 3.0.1 | reopening a larger project needs more memory than a laptop can be counted on to give (measured) |
 | Process templates (three tables) | 3.0.1 | new |
@@ -493,7 +494,8 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
-F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20). Each one that is fixed moves into this document with its
+F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20); F-09 is in
+section 3, since it changes the database and no run. Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

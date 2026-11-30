@@ -1409,9 +1409,10 @@ def test_the_dialog_lists_every_model_with_its_pair(models, db):
     assert models.organism_label.text()
     assert models.bioreactor_label.text()
     # The parameter set of a model is the union of the organism's and the
-    # vessel's; 255 is what this template's Escherichia model carries (253
-    # before the antifoam reservoir added VT30 and FT3max).
-    assert len(models._boxes) == 255
+    # vessel's; 254 is what this template's Escherichia model carries (253
+    # before the antifoam reservoir added VT30 and FT3max, one fewer since
+    # f_FR1 went in 3.1.0, F-09).
+    assert len(models._boxes) == 254
 
 
 def test_a_new_model_is_an_organism_in_a_vessel(models, db):

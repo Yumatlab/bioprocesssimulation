@@ -883,16 +883,6 @@ parameters:
   internal_order: 14
   external_order: 814
   description: Signal for feed to be turned on/off
-- name: f_FR1
-  category: Flags
-  default: 0.0
-  tex: f_{FR1}
-  unit: ''
-  tex_unit: ''
-  type: switch
-  internal_order: 16
-  external_order: 816
-  description: Signal for open-loop feed control with reservoir 1
 - name: KP_pH
   category: Controller gain
   default: 10000.0

@@ -63,7 +63,11 @@ verified state before that is version 3.0.1.
   above a reachable setpoint the integral could run up to 120. At the shipped
   setpoint nothing changes.
 
-These ten leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-09** The switches `f_FR1` to `f_FR3` are gone: nothing read them, yet
+  the parameter dialog offered them. They are removed from a user's database
+  at start, with a copy first.
+
+These eleven leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

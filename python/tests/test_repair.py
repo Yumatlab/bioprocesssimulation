@@ -103,7 +103,7 @@ def test_project_732_is_the_interrupted_write(db_copy: Path):
     would put a gap in the one record of what the MATLAB path did.
     """
     row = next(r for r in find_broken_projects(db_copy) if r["projectID"] == 732)
-    assert (row["parameters"], row["expected"]) == (42, 255)
+    assert (row["parameters"], row["expected"]) == (42, 254)  # without f_FR1 (F-09)
 
     with sqlite3.connect(f"file:{db_copy}?mode=ro", uri=True) as conn:
         lo, hi, n = conn.execute(
@@ -548,3 +548,51 @@ def test_the_template_ships_with_no_inverted_feed_gain_anywhere(db_copy: Path):
     found = correct_pichia_feed_gains(db_copy)
     assert found["changed"] == {}
     assert found["kept"] == []
+
+
+def test_the_application_removes_the_dead_feed_switches_at_start(tmp_path):
+    """F-09: f_FR1 to f_FR3 sat in a visible category and switched nothing.
+
+    A user's database is a copy taken before the template lost them; the
+    application drops them at start, with a copy first, and once.
+    """
+    import sqlite3
+
+    from biofermentation.db.repair import find_dead_parameters
+    from biofermentation.gui.app import _remove_dead_parameters
+
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    with sqlite3.connect(target) as conn:
+        conn.execute(
+            "INSERT INTO parameterTab (parameterID, categoryID, name, tex, unit, tex_unit, "
+            "type, internal_order, external_order) VALUES (112, 8, 'f_FR1', 'f_{FR1}', '', "
+            "'', 'switch', 16, 816)"
+        )
+        conn.execute(
+            "INSERT INTO project_parameterTab (projectID, parameterID, value) VALUES (716, 112, 0)"
+        )
+
+    assert _remove_dead_parameters(target) == ["f_FR1"]
+    assert find_dead_parameters(target) == []
+    assert target.with_suffix(".pre-cleanup.db").is_file()
+    assert _remove_dead_parameters(target) == [], "and nothing a second time"
+
+
+def test_nothing_reads_the_dead_parameters():
+    """The claim the list rests on, checked against the source tree."""
+    import re
+
+    from biofermentation.db.repair import DEAD_PARAMETERS
+
+    source = REPO_ROOT / "src" / "biofermentation"
+    readers = {
+        name: [
+            path.relative_to(source).as_posix()
+            for path in source.rglob("*.py")
+            if path.name not in {"repair.py", "app.py"}
+            and re.search(rf"\b{name}\b", path.read_text(encoding="utf-8"))
+        ]
+        for name in DEAD_PARAMETERS
+    }
+    assert readers == {name: [] for name in DEAD_PARAMETERS}
