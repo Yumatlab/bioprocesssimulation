@@ -72,8 +72,15 @@ verified state before that is version 3.0.1.
   factor 10 of the original stays, as part of the controller gain. In a normal
   run the limit is never reached.
 
-These twelve leave the *E. coli* verification record of 3.0.1 unchanged to the
-digit.
+- **F-13, F-15** Every series a model computes is stored, and none it does
+  not: the offgas fractions `xO2` and `xCO2` (states of the model), the inlet
+  CO2 fraction, the largest transfer and uptake rates and the pO2 setpoint
+  are in plot, table and export now, and *E. coli* no longer carries 19
+  *Pichia* series. An older database is corrected at start; stored values
+  are not touched. A step stores about 12 % more values.
+
+These fourteen leave the *E. coli* verification record of 3.0.1 unchanged to
+the digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)
   follow the process with their sensor lag; before, they stood at their

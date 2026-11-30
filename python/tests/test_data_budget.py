@@ -98,8 +98,10 @@ def window(qapp, db_copy, monkeypatch):
     state.p["f_InocStart"] = 1.0
     runner = SimulationRunner(organism, state, phases=PhaseAutomaton.from_setup(setup))
     window = ControlWindow(setup, runner, db_copy)
-    # 100 steps of 58 values: 90 % after 90 steps, 99 % after 99.
-    monkeypatch.setattr(data_budget, "MAX_STORED_VALUES", 100 * 58)
+    # 100 steps of what one step stores: 90 % after 90 steps, 99 % after 99.
+    # Counted, not written down — F-13 made it 65 for this project, from 58.
+    per_step = sum(1 for name in setup.lookups.stored_variables if name in state.v)
+    monkeypatch.setattr(data_budget, "MAX_STORED_VALUES", 100 * per_step)
     window.asked = []
     window.told = []
     window.answer = True

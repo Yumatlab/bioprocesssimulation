@@ -277,10 +277,10 @@ def test_a_stored_run_is_resumed_where_it_stopped(registry, tmp_path):
     gaps = sorted(n for n, s in resumed.v.items() if np.isnan(s[resumed.idx]))
     assert gaps == [], f"a resumed state must be complete, missing {gaps}"
 
-    # The series the database does not store for this organism restart from
-    # t = 0, and the state says which ones rather than hiding it.
-    assert "xO2" in resumed.a.restarted_variables
-    assert "cXL" not in resumed.a.restarted_variables
+    # Every series the model computes is stored since F-13, the ODE states
+    # xO2 and xCO2 among them, so nothing restarts from t = 0.
+    assert resumed.a.restarted_variables == []
+    assert resumed.v.xO2[resumed.idx] == pytest.approx(state.v.xO2[state.idx])
 
     model.calculate_step(resumed)
     assert resumed.idx == state.idx + 1
@@ -386,23 +386,14 @@ def test_a_resumed_run_that_was_never_inoculated_still_can_be(registry, tmp_path
     assert float(resumed.v.cXL[resumed.idx]) == pytest.approx(float(resumed.p.cXL0))
 
 
-@pytest.mark.xfail(
-    reason="variable_handlingTab assigns neither organism the offgas fractions, "
-    "OTRmax, OURmax or the setpoint series; see docs and CLAUDE.md",
-    strict=True,
-)
 def test_the_database_knows_every_variable_the_models_compute(registry):
-    """variable_handlingTab is out of step with both models, in both directions.
+    """Every series a model computes is stored, and nothing it does not.
 
-    Seven E. coli series and six Pichia series are computed but assigned to no
-    organism, so save_project never writes them and a resumed run silently
-    restarts them from their starting values. Two of them, xO2 and xCO2, are
-    ODE states — the offgas fractions — which makes this a correctness problem,
-    not a reporting one. The other direction is harmless by comparison:
-    E. coli is credited with 19 Pichia variables it has no balance for.
-
-    Marked strict so it turns into a failure the moment the assignment is
-    corrected, the same way the phase 1.1 foreign key defect was held.
+    F-13 (FEHLER.md), fixed in 3.1.0. variable_handlingTab used to be out of
+    step with both models: seven E. coli and six Pichia series were computed
+    and never written — among them xO2 and xCO2, ODE states — and E. coli
+    was credited with 19 series only Pichia computes. Held as a strict xfail
+    until then; db/additions.complete_variable_handling corrects a database.
     """
     import sqlite3
 
@@ -419,16 +410,20 @@ def test_the_database_knows_every_variable_the_models_compute(registry):
             for organism in (1, 2)
         }
 
-    unsaved = {}
+    unsaved, uncomputed = {}, {}
     for organism, (name, project) in {
         1: ("escherichia_coli", ECOLI_PROJECT),
         2: ("pichia_pastoris", PICHIA_PROJECT),
     }.items():
         state = run_simulation(name, _growing(project), 3)
         unsaved[name] = sorted(set(state.v) - assigned[organism] - {"t"})
+        uncomputed[name] = sorted(assigned[organism] - set(state.v))
 
     assert unsaved == {"escherichia_coli": [], "pichia_pastoris": []}, (
         f"these series are computed but never persisted: {unsaved}"
+    )
+    assert uncomputed == {"escherichia_coli": [], "pichia_pastoris": []}, (
+        f"these series are assigned but never computed: {uncomputed}"
     )
 
 

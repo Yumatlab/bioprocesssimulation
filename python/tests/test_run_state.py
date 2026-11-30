@@ -89,7 +89,7 @@ def test_without_a_run_state_the_controllers_start_from_zero(fresh_db):
     resumed, _ = load_project_state(fresh_db, 716, dt=DT)
     assert resumed.a.restored_state is False
     assert resumed.a.cI_agi == 0.0
-    assert "xO2" in resumed.a.restarted_variables
+    assert resumed.a.restarted_variables == [], "every series is stored since F-13"
     assert resumed.a.inoc_occ == 1, "the inoculation is still read from the biomass"
 
 

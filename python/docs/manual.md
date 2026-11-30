@@ -689,15 +689,15 @@ is the process, not the controller — 4 l/min of air without pure oxygen brings
 pO2 to 24.8 %, and a setpoint of 60 % is reachable with the gassing as it is.
 `python tools/tune_pichia.py` prints every one of these measurements.
 
-**A known quirk:** some time series are computed but not stored. The offgas
-fractions are called `xO2` and `xCO2` in the model and have no row at all in
-`variableTab` — what is in there is `xOG`, `xCG`, `xOGin` and `xOL`. What has no
-row is not written to the time series. Since version 3.1.0 a save also keeps
-the state of the run at its last step — every controller, and the newest value
-of these unstored quantities — so a reopened project goes on exactly where it
-stopped. A project saved by an earlier version cannot: its controllers start
-from zero and these quantities from their initial values, and the log says so
-when it is opened.
+**Every computed series is stored since version 3.1.0.** Before, some were
+not — among them the offgas fractions `xO2` and `xCO2`, which are states of the
+model — so they were missing from plot, data table and export, and a reopened
+project started them again from their initial values. A save also keeps the
+state of the run at its last step, every controller included, so a reopened
+project goes on exactly where it stopped. A project saved by an earlier
+version cannot: its controllers start from zero and the series it did not
+store from their initial values, and the log says so when it is opened. Its
+history of those series stays empty.
 
 ---
 

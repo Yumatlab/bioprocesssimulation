@@ -904,7 +904,8 @@ diesem Panel — das Feld mit der Beschriftung `F_T1` liest `v.FT2`.
   die ODE-Zustände sind. Ein fortgesetzter Lauf startet sie still neu;
   `load_project_state` meldet sie jetzt in `a.restarted_variables`.
   Umgekehrt sind E. coli 19 Pichia-Variablen zugeordnet, für die es keine
-  Bilanz gibt. `xfail(strict=True)` in `test_organisms.py`.
+  Bilanz gibt. `xfail(strict=True)` in `test_organisms.py`. (**Behoben in
+  3.1.0, F-13** — der Test ist jetzt ein gewöhnlicher, in beide Richtungen.)
 
   **Gemeldet wurde es lange nur an ein Feld, das niemand las.**
   `load_project_state` rechnet `a.restarted_variables` aus, und der einzige
@@ -1402,6 +1403,19 @@ Zeile in `FEHLER.md` nach „Behoben".
   Abkühlen 37 → 30 °C (`thetaL0`, `thetaD0`, `thetaLw`). E. coli und Pichia
   unterscheiden sich weiter in der `yC`-Klemme (E. coli nur unten bei −100,
   Pichia `min(100, …)`); nach der Flussgrenze ohne Wirkung.
+- **F-13/F-15** `variable_handlingTab` an die Modelle angeglichen:
+  `db/additions.py::complete_variable_handling` mit `MODEL_VARIABLES` (sechs
+  neue `variableTab`-Zeilen) und `ASSIGNED_SERIES` je `function_file`
+  (dazu/weg), angewandt auf jeden Organismus mit diesem `function_file`.
+  Beim Start `gui/app.py::_complete_variables` (ohne Kopie: es ändert nur,
+  was künftig gespeichert wird). Template und CSVs wie bei F-09,
+  `definition.yaml` nur der Abschnitt `variables:` aus dem Template ersetzt
+  (die Datei weicht sonst vom Template ab: Verstärkungen, Anti-Windup-
+  Schalter — nicht mitgezogen). Folgen in Tests: `xO2` startet nicht mehr
+  neu, `test_data_budget` zählt die Werte je Schritt jetzt selbst (716: 65),
+  der GUI-Test zur Neustartmeldung entfernt die `xO2`-Zuordnung von Hand.
+  `upload_rate` liest die Portierung nicht; die entfernten Zeilen standen
+  in MATLAB auf `never`.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen

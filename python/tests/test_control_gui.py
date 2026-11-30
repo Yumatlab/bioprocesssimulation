@@ -1440,14 +1440,24 @@ def test_the_inoculated_lamp_is_on_before_the_first_step(qapp, db_copy):
 
 
 def test_a_resumed_run_says_what_it_could_not_bring_back(qapp, db_copy):
-    """xO2 and xCO2 are ODE states and are not stored for either organism.
+    """A series that is not stored restarts, and the window says so.
 
-    load_project_state has always worked this out; nothing read it. A run that
-    quietly restarts an ODE state is a run whose numbers cannot be accounted
-    for afterwards, so the window says it out loud.
+    Since F-13 every series the shipped models compute is stored; before, xO2
+    and xCO2 — ODE states — were not. An organism whose assignment lacks one
+    still exists (one made by hand), so the case is made here by taking xO2
+    away. A run that quietly restarts an ODE state is a run whose numbers
+    cannot be accounted for afterwards, so the window says it out loud.
     """
+    import sqlite3
+
     from biofermentation.db import save_project
     from biofermentation.db.models import VariableSeries
+
+    with sqlite3.connect(db_copy) as conn:
+        conn.execute(
+            "DELETE FROM variable_handlingTab WHERE organismID = 2 AND variableID = "
+            "(SELECT variableID FROM variableTab WHERE name = 'xO2')"
+        )
 
     setup = load_phases(db_copy, PICHIA_PROJECT)
     state, organism = load_project_state(db_copy, PICHIA_PROJECT)

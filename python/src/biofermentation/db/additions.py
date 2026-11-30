@@ -188,3 +188,173 @@ def add_antifoam_reservoir(db_path: Path | str, *, dry_run: bool = True) -> dict
             f"adding the antifoam reservoir left foreign key violations: {violations}"
         )
     return report
+
+
+# ----------------------------------------- the series the models compute --
+#
+# F-13 in FEHLER.md (fixed in 3.1.0). variable_handlingTab decides which
+# series are written to dataTab, and it did not match the models: six series
+# both models compute had no row in variableTab at all — among them the ODE
+# states xO2 and xCO2 — E. coli's QS1in had a row but no assignment, and
+# E. coli was assigned nineteen series only Pichia computes. What has no
+# assignment is never stored: it was missing from plot, table and export, and
+# a resumed run restarted it (since F-12 the run state carries its newest
+# value, but not its history).
+
+#: Rows variableTab lacked. `initial` is what the model starts the series at
+#: (organisms/shared.py), in the notation of the other rows.
+MODEL_VARIABLES = (
+    {
+        "name": "xO2",
+        "tex": "x_{O2}",
+        "unit": "%",
+        "tex_unit": "\\%",
+        "description": "O2 fraction of the offgas (ODE state)",
+        "initial": "app.p.xOAIR*100",
+    },
+    {
+        "name": "xCO2",
+        "tex": "x_{CO2}",
+        "unit": "%",
+        "tex_unit": "\\%",
+        "description": "CO2 fraction of the offgas (ODE state)",
+        "initial": "app.p.xCAIR*100",
+    },
+    {
+        "name": "xCGin",
+        "tex": "x_{CGin}",
+        "unit": "-",
+        "tex_unit": "-",
+        "description": "CO2 fraction of the inlet gas",
+        "initial": "app.p.xCGcal",
+    },
+    {
+        "name": "OTRmax",
+        "tex": "OTR_{max}",
+        "unit": "g/(lh)",
+        "tex_unit": "g(lh)^{-1}",
+        "description": "Largest oxygen transfer rate of the step",
+        "initial": "app.a.kLa0*app.a.cOLmax",
+    },
+    {
+        "name": "OURmax",
+        "tex": "OUR_{max}",
+        "unit": "g/(lh)",
+        "tex_unit": "g(lh)^{-1}",
+        "description": "Largest oxygen uptake rate of the culture",
+        "initial": "0",
+    },
+    {
+        "name": "pO2w",
+        "tex": "pO_{2w}",
+        "unit": "%",
+        "tex_unit": "\\%",
+        "description": "pO2 setpoint",
+        "initial": "app.p.pO2w",
+    },
+)
+
+#: Per model (organismTab.function_file): series the model computes that its
+#: organism must be assigned, and series it is assigned but never computes.
+#: Measured by running each model, and kept true by
+#: test_the_database_knows_every_variable_the_models_compute.
+ASSIGNED_SERIES = {
+    "Escherichia_coli": {
+        "add": ("OTRmax", "OURmax", "QS1in", "pO2w", "xCGin", "xCO2", "xO2"),
+        "remove": (
+            "FR2", "FR3", "VR2", "VR2in", "VR3", "VR3in", "cP1X",
+            "qP1pX", "qP1pXact", "qP1pXback", "qP1pXind", "qP1pXscript",
+            "qP1pXscriptw", "qP1pXtrans",
+            "qS2pX", "qS2pXact", "qS2pXind", "qS2pXscript", "qS2pXtrans",
+        ),
+    },
+    "Pichia_pastoris": {
+        "add": ("OTRmax", "OURmax", "pO2w", "xCGin", "xCO2", "xO2"),
+        "remove": ("VR3", "VR3in"),
+    },
+}  # fmt: skip
+
+
+def complete_variable_handling(db_path: Path | str, *, dry_run: bool = True) -> dict:
+    """Make every organism store the series its model computes, and no other.
+
+    Adds what variableTab lacks, assigns each organism the series its model
+    computes and takes away those it never does — for every organism whose
+    function file names one of the shipped models, so an organism copied
+    from one is corrected too. Stored data is not touched: a series nobody
+    computes has no rows in dataTab, and dataTab hangs on variableTab, not on
+    the assignment. One transaction, idempotent, a dry run by default.
+    """
+    report = {"variables": [], "assigned": [], "unassigned": [], "rows": 0}
+    report["applied"] = not dry_run
+    with get_connection(db_path, readonly=True) as conn:
+        missing = _missing(conn, "variableTab", MODEL_VARIABLES)
+        organisms = [
+            (row["organismID"], row["name"], ASSIGNED_SERIES[row["function_file"]])
+            for row in conn.execute("SELECT organismID, name, function_file FROM organismTab")
+            if row["function_file"] in ASSIGNED_SERIES
+        ]
+        ids = {row["name"]: row["variableID"] for row in conn.execute(
+            "SELECT variableID, name FROM variableTab"
+        )}  # fmt: skip
+        held = {
+            organism: {
+                row["variableID"]
+                for row in conn.execute(
+                    "SELECT variableID FROM variable_handlingTab WHERE organismID = ?",
+                    (organism,),
+                )
+            }
+            for organism, _, _ in organisms
+        }
+    report["variables"] = [entry["name"] for entry in missing]
+    initial = {entry["name"]: entry["initial"] for entry in MODEL_VARIABLES}
+    # E. coli has one reservoir; Pichia's row adds the second.
+    initial["QS1in"] = "(app.v.FR1(end)*app.p.cS1R1)/app.v.VL(end)"
+    for organism, name, series in organisms:
+        for variable in series["add"]:
+            if variable not in ids or ids[variable] not in held[organism]:
+                report["assigned"].append((name, variable))
+        for variable in series["remove"]:
+            if variable in ids and ids[variable] in held[organism]:
+                report["unassigned"].append((name, variable))
+    if dry_run or not (missing or report["assigned"] or report["unassigned"]):
+        return report
+
+    with get_connection(db_path) as conn:
+        next_id = (conn.execute("SELECT MAX(variableID) FROM variableTab").fetchone()[0] or 0) + 1
+        for entry in missing:
+            conn.execute(
+                "INSERT INTO variableTab (variableID, name, shorttex, longtex, unit,"
+                " tex_unit, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    next_id,
+                    entry["name"],
+                    entry["tex"],
+                    entry["tex"],
+                    entry["unit"],
+                    entry["tex_unit"],
+                    entry["description"],
+                ),
+            )
+            ids[entry["name"]] = next_id
+            report["rows"] += 1
+            next_id += 1
+        names = {organism: name for organism, name, _ in organisms}
+        by_name = {name: organism for organism, name in names.items()}
+        for name, variable in report["assigned"]:
+            conn.execute(
+                "INSERT INTO variable_handlingTab (organismID, variableID, visible,"
+                " upload_rate, initial_assignment) VALUES (?, ?, 1, 'cyclic', ?)",
+                (by_name[name], ids[variable], initial.get(variable, "0")),
+            )
+            report["rows"] += 1
+        for name, variable in report["unassigned"]:
+            report["rows"] += conn.execute(
+                "DELETE FROM variable_handlingTab WHERE organismID = ? AND variableID = ?",
+                (by_name[name], ids[variable]),
+            ).rowcount
+        violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+    if violations:
+        raise RuntimeError(f"completing the variables left foreign key violations: {violations}")
+    return report

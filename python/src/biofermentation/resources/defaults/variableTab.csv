@@ -79,3 +79,9 @@ variableID,name,shorttex,longtex,unit,tex_unit,description
 82,QS3in,Q_{S3in},Q_{S3in},g/(lh),g(lh)^{-1},\N
 83,VT3,V_{T3},V_{T3},l,l,Antifoam reservoir volume
 84,FT3,F_{T3},F_{T3},l/h,lh^{-1},Pump rate antifoam
+85,xO2,x_{O2},x_{O2},%,\%,O2 fraction of the offgas (ODE state)
+86,xCO2,x_{CO2},x_{CO2},%,\%,CO2 fraction of the offgas (ODE state)
+87,xCGin,x_{CGin},x_{CGin},-,-,CO2 fraction of the inlet gas
+88,OTRmax,OTR_{max},OTR_{max},g/(lh),g(lh)^{-1},Largest oxygen transfer rate of the step
+89,OURmax,OUR_{max},OUR_{max},g/(lh),g(lh)^{-1},Largest oxygen uptake rate of the culture
+90,pO2w,pO_{2w},pO_{2w},%,\%,pO2 setpoint

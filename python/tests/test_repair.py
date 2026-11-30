@@ -596,3 +596,40 @@ def test_nothing_reads_the_dead_parameters():
         for name in DEAD_PARAMETERS
     }
     assert readers == {name: [] for name in DEAD_PARAMETERS}
+
+
+def test_an_older_database_learns_the_series_its_models_compute(tmp_path):
+    """F-13: the application corrects variable_handlingTab at start, once."""
+    import sqlite3
+
+    from biofermentation.db.additions import complete_variable_handling
+    from biofermentation.gui.app import _complete_variables
+
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    # Back to the state the template was shipped in before 3.1.0.
+    with sqlite3.connect(target) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            "DELETE FROM variableTab WHERE name IN "
+            "('xO2', 'xCO2', 'xCGin', 'OTRmax', 'OURmax', 'pO2w')"
+        )
+        conn.execute(
+            "DELETE FROM variable_handlingTab WHERE organismID = 1 AND variableID = "
+            "(SELECT variableID FROM variableTab WHERE name = 'QS1in')"
+        )
+        conn.execute(
+            "INSERT INTO variable_handlingTab (organismID, variableID, visible, upload_rate, "
+            "initial_assignment) SELECT 1, variableID, 0, 'never', '0' FROM variableTab "
+            "WHERE name = 'qS2pX'"
+        )
+
+    report = _complete_variables(target)
+    assert sorted(report["variables"]) == sorted(
+        ["xO2", "xCO2", "xCGin", "OTRmax", "OURmax", "pO2w"]
+    )
+    assert ("Escherichia coli", "QS1in") in report["assigned"]
+    assert report["unassigned"] == [("Escherichia coli", "qS2pX")]
+    assert _complete_variables(target) == {}, "and nothing a second time"
+    assert complete_variable_handling(TEMPLATE_DB)["rows"] == 0
+    assert not complete_variable_handling(TEMPLATE_DB)["assigned"], "the template is complete"

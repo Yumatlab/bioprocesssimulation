@@ -57,13 +57,12 @@ new terminal window.
 pytest
 ```
 
-Expected: **605 passed, 1 skipped, 1 xfailed** in a little over a minute. If
-that runs through, your environment is in order — and you have incidentally
-shown that the application computes correctly on your machine.
+Expected: **all passed, 1 skipped** (about 1060 tests, two and a half
+minutes). If that runs through, your environment is in order — and you have
+incidentally shown that the application computes correctly on your machine.
 
-`1 skipped` and `1 xfailed` are **not a failure**. The skipped test would need a
-Pichia reference run that does not exist; the expected failure records a known
-inconsistency of the database. Both explain themselves if you run `pytest -rsx`.
+`1 skipped` is **not a failure**: the test would need a Pichia reference run
+that does not exist. It explains itself if you run `pytest -rs`.
 
 ### Starting it
 
@@ -288,7 +287,7 @@ over.
 
 | Trap | What to remember |
 |---|---|
-| `a` is not stored | What has to survive a restart belongs in `p` or `v` — or must be reconstructed when loading |
+| `a` is stored only as the run state of the saved step (since 3.1.0) | A new entry in `a` is in the snapshot by itself if it is a number, flag, text or controller series; anything else must be reconstructed when loading |
 | A plugin without an entry in `build/specs.py` | The built application starts with an empty organism list, without an error |
 | A test that imports an undeclared library | Runs on your machine and on no other |
 | Pixel-exact layout promises | Hold only with your font |
@@ -308,10 +307,12 @@ look at first for a version 4:
 - **Pichia is not verified.** A reference run from the current MATLAB source is
   missing. While it is missing, every statement about the Pichia numbers is
   unsupported.
-- **`variable_handlingTab` matches neither of the two models.** Seven *E. coli*
-  time series are computed and never stored, ODE states among them. A run
-  saved by 3.1.0 or later resumes them from its run state; a run saved before
-  restarts them.
+- **`variable_handlingTab` matched neither of the two models up to 3.0.1**
+  (F-13): seven *E. coli* and six *Pichia* series were computed and never
+  stored, ODE states among them. Since 3.1.0 every computed series is stored;
+  a series added to a model needs its row in `variableTab` and its assignment,
+  and `test_the_database_knows_every_variable_the_models_compute` says when
+  it is missing.
 - **Unchecked control modes**: `Mode_pH` = Manual, `Mode_temp` = Manual,
   `Mode_pO2` = Aeration / Gasmix / Feed. The reference run does not use them.
 

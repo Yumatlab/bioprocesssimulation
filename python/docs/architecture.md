@@ -281,10 +281,12 @@ proves nothing.
 closing dialog centrally with "discard". That happened twice before it was put
 there.
 
-The `xfail(strict=True)` in `test_organisms.py` is not a forgotten defect but a
-recorded inconsistency of the database: `variable_handlingTab` matches neither
-of the two models. While that is so, the test **must** fail; if somebody repairs
-the table it stops failing and reports itself as `XPASS`.
+`test_the_database_knows_every_variable_the_models_compute` holds
+`variable_handlingTab` to the models in both directions: what a model computes
+is stored, and nothing it does not. Up to 3.0.1 the table matched neither
+model and the test was a strict `xfail`; 3.1.0 corrected the table (F-13,
+`db/additions.complete_variable_handling`, applied to an older database at
+start).
 
 ---
 

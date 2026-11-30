@@ -19,6 +19,7 @@ from ..control import PhaseAutomaton
 from ..core.runner import DEFAULT_DT, load_project_state
 from ..core.simulation_runner import SimulationRunner
 from ..db import ensure_columns, ensure_indexes, ensure_template_tables, load_phases
+from ..db.additions import complete_variable_handling
 from ..db.connection import backup_database
 from ..db.repair import (
     PICHIA_FEED_GAINS,
@@ -126,6 +127,26 @@ def _remove_dead_parameters(db_path) -> list[str]:
         return []
 
 
+def _complete_variables(db_path) -> dict:
+    """Make an older database store every series its model computes (F-13).
+
+    Adds six rows to variableTab, assigns each organism the series its model
+    computes and takes away those it never does. No stored value changes:
+    an assignment decides what the next save writes, and the series taken
+    away were never computed, so they have no data. Like the other start-up
+    steps it never stops the application from opening.
+    """
+    try:
+        if not any(
+            complete_variable_handling(db_path)[key]
+            for key in ("variables", "assigned", "unassigned")
+        ):
+            return {}
+        return complete_variable_handling(db_path, dry_run=False)
+    except Exception:
+        return {}
+
+
 def corrected_gains_note() -> str:
     """The log line for a project whose feed gains were corrected at start."""
     pairs = ", ".join(
@@ -164,6 +185,7 @@ class SimulationApp(QApplication):
         #: in its log when it is opened.
         self._corrections = _correct_known_errors(self.db_path)
         self._removed_parameters = _remove_dead_parameters(self.db_path)
+        self._completed_variables = _complete_variables(self.db_path)
         # A user's database is a copy of the template taken when they first
         # ran the program; it can be older than the schema this code expects.
         ensure_columns(self.db_path)
