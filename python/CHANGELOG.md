@@ -9,7 +9,7 @@ translation, the second a step that changes what a run computes.
 
 ---
 
-## 3.1.0 — in progress
+## 3.1.0 — 2026-11-30
 
 Fixing errors inherited from MATLAB (`FEHLER.md`, section 2). Each fix is
 recorded in `docs/changes_from_matlab.md` with its measured effect. The
@@ -115,6 +115,12 @@ the digit.
 - **F-33** The sensor lag no longer diverges when the step width exceeds
   twice its time constant (*Pichia* at Δt = 60 s: pH measurement 1.6e+36).
   At the shipped Δt = 2 s nothing changes.
+
+### Unchanged
+
+- **F-32** PySide6 stays below 6.12. Re-measured with 6.12.0, still the
+  newest version: every test passes and the interpreter still crashes on
+  exit (exit code 139); with 6.11.3 the suite ends with exit code 0.
 
 Planned next: the controller tuning tool (`Projektplan_Regleroptimierung.md`).
 

@@ -1441,6 +1441,13 @@ Zeile in `FEHLER.md` nach „Behoben".
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
   Seite. Tests nehmen pH 3 bzw. 11.
+- **F-32** nicht behoben, nachgemessen (30.11.2026): 6.12.0 ist weiter die
+  neueste PySide6, alle Tests bestehen, Exit-Code 139; 6.11.3 Exit-Code 0.
+  `PySide6<6.12` bleibt. Gemessen in einer eigenen venv im Scratchpad, die
+  `.venv` des Projekts bleibt auf 6.11.2.
+
+**3.1.0 abgeschlossen am 30.11.2026** (CHANGELOG datiert). Tag `v3.1.0`
+erst nach grüner CI auf allen drei Systemen für den Abschluss-Commit.
 
 ### Eine Versionsnummer, drei Stellen, die sie zeigen
 
