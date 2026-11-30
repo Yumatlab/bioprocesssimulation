@@ -282,11 +282,11 @@ class PichiaPastoris(OrganismModel):
         v.QS1in[i] = (v.FR1[prev] * p.cS1R1 + v.FR2[prev] * p.cS1R2) / v.VL[i]
         v.QS2in[i] = (v.FR1[prev] * p.cS2R1 + v.FR2[prev] * p.cS2R2) / v.VL[i]
 
-        # `sensor_lag`, not `meas_transfer_function`: see the fifth deliberate
-        # deviation in CLAUDE.md. The original's double conversion freezes
-        # every measured series at its initial value, and this organism is the
-        # only one that reads one back — its closed-loop feed controls
-        # `cS2Lm`. E. coli keeps the original arithmetic; it is verified.
+        # `sensor_lag`, not MATLAB's meas_transfer_function: see the fifth
+        # deliberate deviation in CLAUDE.md. The original's double conversion
+        # freezes every measured series at its initial value, and this
+        # organism is the only one that reads one back — its closed-loop feed
+        # controls `cS2Lm`. E. coli followed in 3.1.0 (F-02).
         v.pHLm[i] = sensor_lag(v.pHL[prev], v.pHLm[prev], p.taupHL, dt)
         v.pO2m[i] = sensor_lag(v.pO2[prev], v.pO2m[prev], p.taupO2, dt)
         v.thetaLm[i] = sensor_lag(v.thetaL[prev], v.thetaLm[prev], p.tauthetaL, dt)

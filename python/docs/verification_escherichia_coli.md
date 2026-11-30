@@ -122,6 +122,11 @@ over 400–1306 rpm).
 | `pO2m` | 3.1e-11 | 3.1e-09 |
 | `cS1Lm` | 9.3e-14 | 9.3e-13 |
 
+Both programs agree here because both leave the measurements at their
+starting values (F-02 of `FEHLER.md`). Since version 3.1.0 *E. coli*
+measures with a lag that moves, and these four quantities differ from the
+MATLAB run on purpose — see "Since version 3.1.0" below.
+
 ### The fast oxygen loop
 
 These quantities pass through zero, which makes a relative bound meaningless
@@ -266,7 +271,7 @@ over the first twelve steps. The tables further up give the values *at step
 
 These agree so closely because both programs keep the measurements at their
 starting values — the error F-02 of `FEHLER.md`, reproduced on purpose until
-3.1.0.
+3.1.0, which fixes it.
 
 #### The fast oxygen loop
 
@@ -308,6 +313,26 @@ python tools/verification_record.py
 pytest tests/test_organisms.py -k reference
 ```
 
+## Since version 3.1.0
+
+Fixes of errors inherited from MATLAB that change the record of 3.0.1, each
+measured with `tools/verification_record.py` before and after. A fix that is
+not listed here leaves the record unchanged to the digit (F-07, F-04, F-05,
+F-10, F-08; see `changes_from_matlab.md`).
+
+| Fix | Quantities | 3.0.1 (rel., 0–903) | Now (rel., 0–903) | abs., now |
+|---|---|---:|---:|---:|
+| F-02, measurements follow the process | `pHLm` | 8.7e-12 | 1.2e-01 | 9.0e-01 |
+| | `thetaLm` | 2.0e-12 | 1.8e-03 | 5.7e-02 |
+| | `pO2m` | 3.1e-11 | 9.1e-01 | 9.1e+01 |
+| | `cS1Lm` | 9.5e-14 | 8.8e-02 | 8.8e-01 |
+
+F-02: the MATLAB run recorded the measurements frozen; this model now lets
+them follow the process with their time constants, so the difference is the
+size of the process's own change. Nothing in *E. coli* reads a measured
+series, and every other quantity of the record is unchanged to the digit.
+The reference test never compared the measured quantities.
+
 ## Pichia pastoris
 
 Not verified, and that stays so for the time being.
@@ -326,18 +351,13 @@ The Pichia translation follows the source that does exist line by line and is
 backed by structural and plausibility tests — that is weaker than a verification
 and is not presented as one here.
 
-**One deliberate deviation now separates the two organisms**, and it is here
-rather than only in `CLAUDE.md` because it touches what this report claims.
-`meas_transfer_function` converts the step width twice, which leaves every
-measured series standing at its initial value. The table of measured
-quantities above is the evidence that MATLAB does the same: `pHLm`, `thetaLm`,
-`pO2m` and `cS1Lm` agree to 1e-12 — they agree on standing still. **E. coli
-therefore keeps that arithmetic unchanged, and every number in this report
-still holds.** Pichia calls a corrected `sensor_lag`, because it is the only
-model that reads a measured series back into the simulation and a controller
-on a constant cannot hold a setpoint. Nothing in this comparison is affected
-by that, and `test_the_two_organisms_measure_differently_and_on_purpose`
-guards both call sites.
+**The measured series go through `sensor_lag` in both organisms.**
+`meas_transfer_function` converted the step width twice, which left every
+measured series standing at its initial value; the record of 3.0.1 above is
+the evidence that MATLAB did the same. Pichia has used `sensor_lag` since the
+port, because it is the only model that reads a measured series back into the
+simulation and a controller on a constant cannot hold a setpoint. E. coli
+kept the original until 3.0.1 and follows in 3.1.0 (F-02).
 
 The thesis run stays in place as a fixture. With its seven phases it is the
 natural template for the phase automaton of phase 3, as soon as the Pichia model

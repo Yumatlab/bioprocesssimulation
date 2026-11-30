@@ -1160,7 +1160,8 @@ als Test festgehalten.
    Mit einmal statt zweimal umgerechneter Schrittweite folgt `cS2Lm` dem
    wahren Wert (1,086 gegen 1,092) und der Kreis schließt sich.
 
-**Punkt 3 ist entschieden — `sensor_lag`, nur für Pichia**, siehe die fünfte
+**Punkt 3 ist entschieden — `sensor_lag`, zuerst nur für Pichia** (E. coli
+folgt in 3.1.0, F-02), siehe die fünfte
 Abweichung oben. Damit ist Punkt 2 prüfbar geworden, und die Verstärkungen
 sind gemessen und eingetragen:
 
@@ -1300,6 +1301,21 @@ Zeile in `FEHLER.md` nach „Behoben".
   bitgleich (die Bilanz sah schon `xOGin` = 0); OTR wird nicht negativ, es
   wurde also nichts „gestrippt" — die erste Fassung des Kommentars
   behauptete das und ist korrigiert.
+- **F-02** E. coli misst mit `sensor_lag` wie Pichia. **Erste Behebung, die
+  das Verifikationsprotokoll ändert** — genau die vier Messgrößen, sonst
+  bitgleich; der Referenztest verglich sie nie und blieb unverändert. Das
+  Protokoll hat dafür den Abschnitt „Since version 3.1.0" in
+  `docs/verification_escherichia_coli.md`. Die Gegenprobe tauscht
+  `sensor_lag` im Modulnamensraum des Modells per `monkeypatch` gegen die
+  Originalformel (die Verzögerung ist keine Methode, eine Unterklasse geht
+  nicht). **Dabei gefunden: F-33** — `sensor_lag` lief für Δt > 2τ
+  auseinander (Pichia, Δt = 60 s: `pHLm` 1,6e+36, Δt ist im Bedienfeld bis
+  3600 s einstellbar). Schrittfaktor jetzt auf 1 begrenzt; bei 2 s bitgleich.
+  Nebenbei: `tools/tune_pichia.py lag` war seit der Einführung von
+  `sensor_lag` kaputt (suchte `meas_transfer_function` im Pichia-Modul) und
+  vergleicht jetzt Original gegen `sensor_lag`. Offen und nicht angefasst:
+  bei Δt = 30/60 s läuft auch das Modell selbst weg (E. coli pO2 154/209 %,
+  Pichia 360/2764 % nach 2 h) — kein Messwert-, sondern ein Schrittweitenthema.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen
@@ -2266,9 +2282,11 @@ Kopieren der `.db` ohne WAL sind sie verloren.
   pO2 bleibt unter dem Gleichgewicht seines eigenen Gasstroms. Die
   Summenprüfung ist die schärfste davon — sie hätte beide Defekte gefunden.
 
-  **Die fünfte Abweichung: die Messwertverzögerung, und nur bei Pichia.**
+  **Die fünfte Abweichung: die Messwertverzögerung, zuerst nur bei Pichia.**
   Sie ist von anderer Art als die vier oben — kein Logikfehler, sondern ein
-  Einheitenfehler, und sie wird **nicht für beide Organismen** korrigiert.
+  Einheitenfehler. **Seit 3.1.0 (F-02) gilt sie für beide Organismen**; der
+  Text unten beschreibt die Begründung von 3.0.x, warum E. coli damals das
+  Original behielt.
 
   `meas_transfer_function` rechnet
 
@@ -2285,10 +2303,10 @@ Kopieren der `.db` ohne WAL sind sie verloren.
   stehen.** Richtig wäre `dt/(tau/3600)` = 1/30 je Schritt bei tau = 60 s und
   Δt = 2 s. Die beiden liegen nicht einen, sondern **zwei** Umrechnungen
   auseinander, Faktor 3600² = 12 960 000 — die naheliegende Vermutung 3600 ist
-  falsch, und `test_the_two_lags_differ_by_the_conversion_squared` schreibt es
-  deshalb hin.
+  falsch, und `test_the_lags_differ_by_the_conversion_squared` (in
+  `test_matlab_fixes.py`) schreibt es deshalb hin.
 
-  **E. coli behält die Originalarithmetik.** Der Referenzlauf verifiziert sie:
+  **E. coli behielt bis 3.0.1 die Originalarithmetik.** Der Referenzlauf verifiziert sie:
   `pHLm`, `thetaLm`, `pO2m` und `cS1Lm` stimmen auf 1e-12 mit MATLAB überein.
   Das Original friert seine Messwerte also genauso ein, und eine Korrektur
   hier würde genau das kaputtmachen, wofür die Verifikation da ist. E. coli
@@ -2310,8 +2328,10 @@ Kopieren der `.db` ohne WAL sind sie verloren.
      Quelle, siehe `docs/verification_escherichia_coli.md`). Hier ist also
      nichts zu verlieren, was es gibt — anders als bei E. coli.
 
-  `test_the_two_organisms_measure_differently_and_on_purpose` bewacht beide
-  Aufrufstellen; wer eine vertauscht, bekommt einen roten Test.
+  Seit 3.1.0 ruft auch E. coli `sensor_lag` (F-02, siehe „Behobene
+  MATLAB-Fehler in 3.1.0"); `meas_transfer_function` ist aus `shared.py`
+  entfernt. `test_both_organisms_measure_with_sensor_lag` bewacht beide
+  Aufrufstellen.
 - **Qt bleibt aus `core/` heraus, bis auf eine Datei.** `core/runner.py`
   läuft ohne Oberfläche und ohne PySide6; nur `core/simulation_runner.py`
   importiert Qt, und `core/__init__.py` zieht sie nicht mit herein. Ein

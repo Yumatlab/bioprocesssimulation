@@ -1036,49 +1036,24 @@ def test_the_pichia_stirrer_integral_can_only_fall_with_the_switch_on(registry):
     assert on_pO2 < off_pO2 - 20.0, f"off {off_pO2:.1f} %, on {on_pO2:.1f} %"
 
 
-def test_the_two_organisms_measure_differently_and_on_purpose(registry):
-    """The fifth deliberate deviation, guarded at its two call sites.
+def test_both_organisms_measure_with_sensor_lag(registry):
+    """The measured series of both organisms go through `sensor_lag`.
 
-    `meas_transfer_function` divides a dt that is already in hours by 3600 a
-    second time, so a step closes 2.6e-09 of the gap and the measured series
-    never leave their initial value. That is MATLAB's own arithmetic and the
-    E. coli reference run verifies it — `pHLm`, `thetaLm`, `pO2m` and `cS1Lm`
-    agree to 1e-12 — so E. coli keeps calling it.
+    MATLAB's meas_transfer_function divided a dt already in hours by 3600 a
+    second time and froze every measured series at its initial value. Pichia
+    has used `sensor_lag` since the port (fifth deliberate deviation),
+    E. coli since 3.1.0 (F-02; its tests are in test_matlab_fixes.py).
 
-    Pichia does not, because it is the only model that reads a measured series
-    back: its closed-loop feed controls `cS2Lm`, and a controller on a
-    constant cannot hold anything. It calls `sensor_lag`, which converts once.
-
-    If somebody swaps either call, this test says so.
+    If somebody brings the original back at either call site, this test says
+    so.
     """
     root = Path(__file__).resolve().parents[1] / "src/biofermentation/organisms"
     ecoli = (root / "escherichia_coli/model.py").read_text(encoding="utf-8")
     pichia = (root / "pichia_pastoris/model.py").read_text(encoding="utf-8")
 
-    assert ecoli.count("meas_transfer_function(") == 4, "E. coli keeps the verified arithmetic"
-    assert "sensor_lag(" not in ecoli
+    assert ecoli.count("sensor_lag(") == 4
     assert pichia.count("sensor_lag(") == 5
-    assert "meas_transfer_function(" not in pichia
-
-
-def test_the_two_lags_differ_by_the_conversion_squared(registry):
-    """dt/3600/tau against dt*3600/tau — the factor is 3600^2, not 3600.
-
-    The original divides where the units ask for a multiplication, so the two
-    are two conversions apart, not one: 12 960 000. Written down because the
-    obvious guess is wrong, and a wrong factor in a comment is worse than none.
-    """
-    from biofermentation.organisms.shared import meas_transfer_function, sensor_lag
-
-    dt = 2 / 3600  # hours, as the state carries it
-    frozen = meas_transfer_function(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
-    moving = sensor_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
-
-    assert frozen == pytest.approx(10.0 * dt / 3600 / 60, rel=1e-12)
-    assert frozen < 1e-7, "the original freezes the measurement"
-    # tau = 60 s at dt = 2 s closes a thirtieth of the gap per step.
-    assert moving == pytest.approx(10.0 / 30.0, rel=1e-12)
-    assert moving / frozen == pytest.approx(3600.0**2, rel=1e-9)
+    assert "meas_transfer_function(" not in ecoli + pichia
 
 
 def test_the_pichia_feed_now_holds_its_setpoint(registry):

@@ -165,41 +165,35 @@ def tune_po2() -> None:
 
 
 def measured_lag() -> None:
-    """Why the feed loop cannot hold anything, whatever its gains are.
+    """Why the feed loop needs a measurement that moves.
 
     Pichia's closed-loop feed controls `cS2Lm`, the *measured* concentration,
-    where E. coli controls the true one. And the measurement never moves:
-    `meas_transfer_function` computes `T = dt / 3600` on a dt that is already
-    in hours, so a step advances the lag by dt/3600/tau = 2.6e-09 of the gap.
-
-    That is MATLAB's own arithmetic, faithfully ported and **verified**: the
-    E. coli reference run agrees on `pHLm`, `thetaLm`, `pO2m` and `cS1Lm` to
-    1e-12, so the original produces the same frozen signals. E. coli never
-    notices because its feed controller reads the true concentration.
-
-    Printed here rather than fixed, because correcting it would change what
-    the verified comparison compares.
+    where E. coli controls the true one. MATLAB's meas_transfer_function
+    computed `T = dt / 3600` on a dt that is already in hours, so a step
+    advanced the lag by dt/3600/tau = 2.6e-09 of the gap: the measurement
+    never moved (F-02 and F-19 in FEHLER.md). The model calls `sensor_lag`,
+    which converts once; this runs both and prints where the loop ends up.
     """
     import biofermentation.organisms.pichia_pastoris.model as model
 
-    def one_conversion(current, previous, tau, dt):
-        """tau in seconds, dt in hours — converted once instead of twice."""
-        return previous + (dt / (tau / 3600.0)) * (current - previous)
+    def matlab_lag(current, previous, tau, dt):
+        """The original: dt in hours divided by 3600 a second time."""
+        return previous + (dt / 3600 / tau) * (current - previous)
 
     gains = {"KP_feedR2": 0.5, "KI_feedR2": 2.0, "KD_feedR2": 0.002}
     shipped = {"f_feed": 1.0, "Mode_feed": 1.0, "Mode_pO2": 1.0}
 
-    print("As ported — the measurement stands still:")
-    result = run(shipped | gains)
-    print(f"   cS2L  {result['cS2L'][-1]:8.4f}   cS2Lm {result['cS2Lm'][-1]:10.6f}")
-
-    original = model.meas_transfer_function
-    model.meas_transfer_function = one_conversion
+    corrected = model.sensor_lag
+    model.sensor_lag = matlab_lag
     try:
         result = run(shipped | gains)
     finally:
-        model.meas_transfer_function = original
-    print("With the conversion applied once — the loop closes:")
+        model.sensor_lag = corrected
+    print("With MATLAB's arithmetic — the measurement stands still:")
+    print(f"   cS2L  {result['cS2L'][-1]:8.4f}   cS2Lm {result['cS2Lm'][-1]:10.6f}")
+
+    result = run(shipped | gains)
+    print("With `sensor_lag` — the loop closes:")
     print(f"   cS2L  {result['cS2L'][-1]:8.4f}   cS2Lm {result['cS2Lm'][-1]:10.6f}")
     print(f"   setpoint {result['p']['cS2Lw']}, pump {result['FR2'][-1]:.4f} l/h")
 

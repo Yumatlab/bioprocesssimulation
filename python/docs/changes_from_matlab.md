@@ -62,21 +62,14 @@ converts the step width from seconds to hours although it already is in
 hours. Each step then closes 2.6·10⁻⁹ of the gap between true and measured
 value: **every measured quantity stays at its starting value.**
 **Now:** *Pichia* uses `sensor_lag`, the same formula with one conversion
-(1/30 per step at τ = 60 s and Δt = 2 s). *E. coli* keeps the MATLAB formula
-in 3.0.x — see the box below.
+(1/30 per step at τ = 60 s and Δt = 2 s). *E. coli* kept the MATLAB formula
+in 3.0.x and follows in 3.1.0 (section 1.15).
 **Why:** *Pichia*'s closed-loop methanol feed is the only controller in the
 application that reads a *measured* value; on a frozen measurement it
 regulates nothing and the culture dies of methanol toxicity (measured).
 *Pichia* is not verified against MATLAB, so nothing verified is lost.
 **Effect (measured):** the measured methanol follows the true value (1.086
 against 1.092 g/l) and the feed loop works.
-
-> **Why *E. coli* still has the frozen measurements in 3.0.x.** The
-> verification shows the translation is right *because* it reproduces
-> MATLAB to 10⁻¹² — including this error. *E. coli* does not notice it: its
-> feed controller reads the true concentration. The frozen values only show in
-> plots, the data table and exports. Fixing it is item F-02 of `FEHLER.md`,
-> planned for 3.1.0.
 
 ### 1.3 Anti-windup, switchable per controller — 3.0.0
 
@@ -262,6 +255,36 @@ on, every mode computes the same numbers as before; with it off in modes 0,
 1 and 4 only the recorded component flows change. The verification record is
 unchanged to the digit.
 
+### 1.15 The measurements of *E. coli* follow the process — 3.1.0 (F-02)
+
+**MATLAB:** the error of section 1.2 in *E. coli*: `pHLm`, `thetaLm`,
+`pO2m` and `cS1Lm` stayed at their starting values for the whole run. No
+controller of *E. coli* reads them, so the run itself did not notice; plots,
+the data table, exports and phase conditions on a measured value did.
+**Now:** *E. coli* calls `sensor_lag` like *Pichia*. `sensor_lag` itself
+caps its step factor at 1: an explicit step overshoots once Δt exceeds τ and
+diverges beyond 2 τ. With the cap, at Δt ≥ τ the sensor shows the process
+value of the step before.
+**Why:** a measurement that never moves is not a measurement. The cap is an
+error of the port, not of MATLAB (`FEHLER.md`, F-33): *Pichia* has used the
+uncapped formula since 3.0.0, and at Δt = 60 s its `pHLm` (τ = 20 s) reached
+1.6·10³⁶ within two hours (measured).
+**Effect (measured):** *E. coli* 716, inoculated, two hours at Δt = 2, 30
+and 60 s: only the four measured series change; every other series is the
+same to the digit. After half an hour at 2 s the measurement is close to the
+process: `pHLm` 6.600 against `pHL` 6.605, `pO2m` 9.08 against 9.03 %;
+`cS1Lm` trails the falling substrate by its 100 s lag (8.93 against 8.87 g/l).
+*Pichia* 519 at the shipped Δt = 2 s: identical to the digit (the factor is
+at most 0.1). At 30 and 60 s the cap acts on `pHLm`, `thetaLm` and `pO2m`
+(τ = 20/20/25 s) and nothing else moves; the feed loop reads `cS2Lm`
+(τ = 600 s), which the cap does not reach.
+**Verification:** the four measured quantities no longer agree with the
+MATLAB run, which recorded them frozen — over steps 0–903 now up to
+1.2·10⁻¹ (`pHLm`), 1.8·10⁻³ (`thetaLm`), 9.1·10⁻¹ (`pO2m`) and 8.8·10⁻²
+(`cS1Lm`) relative, against 10⁻¹¹ in 3.0.1. Every other quantity of the
+record is unchanged to the digit. The reference test never compared the
+measured quantities, so it needed no change.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -307,17 +330,18 @@ taken for one:
   (3.0.0). MATLAB had the right check; the translation had lost it.
 - Deleting an upcoming phase restarted the running one: its start time was
   overwritten and the fed-batch rate recomputed to 0 (3.0.1).
+- `sensor_lag` diverged for Δt > 2 τ (F-33, 3.1.0; see section 1.15).
 
 ---
 
 ## 5. Inherited from MATLAB and still open
 
 The errors of the original that 3.0.1 still contains are listed with their
-effect in `FEHLER.md`, section 2 — among them the frozen measurements of
-*E. coli* (F-02) and the controller states lost on reopening (F-12). Fixed
-so far in 3.1.0: F-07 (section 1.10), F-04 (section 1.11), F-05 (section
-1.12), F-10 (section 1.13) and F-08 (section 1.14). Each one that is fixed moves into
-this document with its version and its measured effect.
+effect in `FEHLER.md`, section 2 — among them the controller states lost on
+reopening (F-12). Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
+1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14) and
+F-02 (section 1.15). Each one that is fixed moves into this document with its
+version and its measured effect.
 
 ---
 

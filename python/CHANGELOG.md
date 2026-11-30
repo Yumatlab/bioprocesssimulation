@@ -37,7 +37,20 @@ verified state before that is version 3.0.1.
   The aeration valve on the PCS sheet is no longer locked in these modes, and
   gas standing in front of the shut valve is drawn as standing, not flowing.
 
-All leave the *E. coli* verification record of 3.0.1 unchanged to the digit.
+These five leave the *E. coli* verification record of 3.0.1 unchanged to the
+digit.
+
+- **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)
+  follow the process with their sensor lag; before, they stood at their
+  initial value for the whole run. Nothing in the model reads them, so only
+  these four series change — and in the verification record exactly these
+  four now differ from MATLAB, on purpose.
+
+### Fixed (errors of the port)
+
+- **F-33** The sensor lag no longer diverges when the step width exceeds
+  twice its time constant (*Pichia* at Δt = 60 s: pH measurement 1.6e+36).
+  At the shipped Δt = 2 s nothing changes.
 
 Planned next: the controller tuning tool (`Projektplan_Regleroptimierung.md`).
 

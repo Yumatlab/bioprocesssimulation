@@ -290,41 +290,30 @@ def init_common_variables(state: SimulationState) -> None:
     start("cS2Lm", p.cS2L0)
 
 
-def meas_transfer_function(
-    current_value: float, previous_value: float, tau: float, dt: float
-) -> float:
-    """First-order lag of a measurement (Additional_functions/meas_transfer_function.m).
-
-    MATLAB divides the sample time by 3600 to go from seconds to hours. dt is
-    already in hours here — app.a.deltat is passed in as T — so the conversion
-    is carried over unchanged to keep the same numbers.
-    """
-    K = 1.0
-    T = dt / 3600
-    return previous_value + (T / tau) * (K * current_value - previous_value)
-
-
 def sensor_lag(current_value: float, previous_value: float, tau: float, dt: float) -> float:
-    """A first-order sensor lag with the step width converted once.
+    """A first-order sensor lag, one explicit step of width dt.
 
-    The counterpart of `meas_transfer_function`, and the deliberate deviation
-    from it. `tau` is in seconds and `dt` in hours, so one conversion is
-    needed and exactly one is made:
+    `tau` is in seconds and `dt` in hours, so one conversion is needed and
+    exactly one is made:
 
-        previous + dt / (tau / 3600) * (current - previous)
+        previous + min(1, dt / (tau / 3600)) * (current - previous)
 
-    The original divides a dt that is already in hours by 3600 a second time,
-    which leaves each step closing 2.6e-09 of the gap — the measurement never
-    leaves its initial value. That is the arithmetic the E. coli reference run
-    verifies, so `meas_transfer_function` keeps it and E. coli keeps calling
-    it. Pichia does not: its closed-loop feed is the **only** place in this
-    application where a measured series is read back by the simulation, and a
-    controller on a constant cannot hold anything at all.
+    MATLAB's `meas_transfer_function` divided a dt that was already in hours
+    by 3600 a second time, which left each step closing 2.6e-09 of the gap:
+    every measured series stood still at its initial value (F-02 in
+    FEHLER.md). Pichia has called this function since the port, because its
+    closed-loop feed controls a measured concentration; E. coli since 3.1.0.
 
-    With tau = 60 s and dt = 2 s the step factor is 1/30 instead of 2.6e-09,
-    which is a sensor that follows its process in a couple of minutes.
+    The factor is capped at 1 because an explicit step overshoots once dt
+    exceeds tau and diverges beyond 2 tau — measured before the cap: Pichia at
+    dt = 60 s took `pHLm` (tau = 20 s) to 1.6e+36 within two hours. At
+    dt >= tau the sensor now shows the process value of the step before,
+    which is all a lag shorter than one step can show. Below that nothing
+    changed: with the shipped dt = 2 s and tau >= 20 s the factor is 0.1 or
+    less, and every number is the uncapped one.
     """
-    return previous_value + (dt / (tau / 3600.0)) * (current_value - previous_value)
+    factor = min(1.0, dt / (tau / 3600.0))
+    return previous_value + factor * (current_value - previous_value)
 
 
 def integrate(

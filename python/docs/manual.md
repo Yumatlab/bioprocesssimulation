@@ -671,11 +671,12 @@ same rule every default follows — so to get the new ones, create a new project
 And the loop reads the *measured* concentration, which used to stand still: the
 first-order lag converted the step width twice, so a step closed 2.6·10⁻⁹ of the
 gap between the true value and the measured one. That is the MATLAB original's
-own arithmetic, and the *E. coli* reference run verifies it, so **E. coli keeps
-it** and only *Pichia* was changed. The measured series of a *Pichia* run —
-pH, temperature, pO2 and the two substrates — therefore follow their process
-now, where an *E. coli* run shows them standing at their initial value. The
-reasoning is in `CLAUDE.md` under the fifth deliberate deviation.
+own arithmetic. *Pichia* was changed first, because its feed reads a measured
+value; *E. coli* followed in version 3.1.0. The measured series of a run —
+pH, temperature, pO2 and the substrates — follow their process with their
+time constants, in both organisms. A run made with an earlier version shows
+the *E. coli* ones standing at their initial value. The reasoning is in
+`docs/changes_from_matlab.md`, sections 1.2 and 1.15.
 
 **What this does not fix: pO2.** With the shipped gassing — 8 l/min air plus
 1 l/min oxygen into eight litres — the vessel delivers more oxygen at the

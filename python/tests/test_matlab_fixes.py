@@ -373,3 +373,114 @@ def test_with_the_gas_off_elsewhere_only_the_shown_flows_change(organism, projec
         assert np.array_equal(a[name], b[name], equal_nan=True), name
     assert np.nanmax(b["FnAIR"][switched + 1 :]) > 0, "MATLAB showed air flowing"
     assert np.all(a["FnAIR"][switched + 1 :] == 0.0)
+
+
+# ---------------------------------- F-02: frozen measurements in E. coli --
+#
+# MATLAB's meas_transfer_function converted the step width to hours a second
+# time, so every measured series of E. coli stood still at its initial value.
+# Since 3.1.0 E. coli calls `sensor_lag` like Pichia; nothing in the model
+# reads the measured series, so they are the only numbers that move.
+
+MEASURED = {"pHLm": "pHL", "thetaLm": "thetaL", "pO2m": "pO2", "cS1Lm": "cS1L"}
+
+
+def _matlab_lag(current_value, previous_value, tau, dt):
+    """Additional_functions/meas_transfer_function.m, dt passed in hours."""
+    T = dt / 3600
+    return previous_value + (T / tau) * (current_value - previous_value)
+
+
+def _uncapped_lag(current_value, previous_value, tau, dt):
+    """`sensor_lag` as it stood before 3.1.0, without the cap at 1."""
+    return previous_value + (dt / (tau / 3600.0)) * (current_value - previous_value)
+
+
+def _measured_run(
+    monkeypatch=None, lag=None, organism="escherichia_coli", project=716, seconds=2.0, steps=900
+):
+    if lag is not None:
+        monkeypatch.setattr(f"biofermentation.organisms.{organism}.model.sensor_lag", lag)
+    p = dict(load_phases(TEMPLATE_DB, project).p)
+    p.update(f_Inoc=1.0, f_InocStart=1.0, deltatsec=seconds)
+    model = get_organism(organism)
+    state = build_state(p, model, dt=seconds / 3600)
+    run_steps(state, model, steps)
+    return state.trimmed()
+
+
+def test_the_lags_differ_by_the_conversion_squared():
+    """dt/3600/tau against dt*3600/tau — the factor is 3600^2, not 3600.
+
+    The original divides where the units ask for a multiplication, so the two
+    are two conversions apart, not one: 12 960 000. Written down because the
+    obvious guess is wrong, and a wrong factor in a comment is worse than none.
+    """
+    from biofermentation.organisms.shared import sensor_lag
+
+    dt = 2 / 3600  # hours, as the state carries it
+    frozen = _matlab_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
+    moving = sensor_lag(current_value=10.0, previous_value=0.0, tau=60.0, dt=dt)
+
+    assert frozen < 1e-7, "the original freezes the measurement"
+    # tau = 60 s at dt = 2 s closes a thirtieth of the gap per step.
+    assert moving == pytest.approx(10.0 / 30.0, rel=1e-12)
+    assert moving / frozen == pytest.approx(3600.0**2, rel=1e-9)
+
+
+def test_ecoli_measurements_follow_the_process():
+    run = _measured_run()
+    for measured, true in MEASURED.items():
+        start, gap = run[measured][0], abs(run[true][-1] - run[measured][0])
+        assert gap > 0, true
+        # Thirty minutes against a lag of 100 s at most: the measurement has
+        # gone nearly all the way. cS1L falls steadily and its sensor (100 s)
+        # trails by slope times tau, 5.6 % of the gap here.
+        assert abs(run[measured][-1] - run[true][-1]) < 0.1 * gap, measured
+        assert run[measured][-1] != start
+
+
+def test_with_matlab_the_ecoli_measurements_stood_still(monkeypatch):
+    """The counter-check: the original arithmetic on the same run."""
+    run = _measured_run(monkeypatch, _matlab_lag)
+    for measured, true in MEASURED.items():
+        moved = np.max(np.abs(run[measured] - run[measured][0]))
+        gap = np.max(np.abs(run[true] - run[measured][0]))
+        # pO2 falls by 91 % and its sensor by 5e-06 of that.
+        assert moved < 1e-4 * gap, measured
+
+
+def test_the_lag_fix_moves_nothing_but_the_measured_series(monkeypatch):
+    fixed = _measured_run()
+    old = _measured_run(monkeypatch, _matlab_lag)
+    assert fixed.keys() == old.keys()
+    for name in fixed:
+        if name in MEASURED:
+            assert not np.array_equal(fixed[name], old[name]), name
+        else:
+            assert np.array_equal(fixed[name], old[name], equal_nan=True), name
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_cap_changes_nothing_at_the_shipped_step(monkeypatch, organism, project):
+    """dt = 2 s against tau >= 20 s: the factor never reaches the cap."""
+    capped = _measured_run(organism=organism, project=project, steps=300)
+    uncapped = _measured_run(monkeypatch, _uncapped_lag, organism, project, steps=300)
+    assert capped.keys() == uncapped.keys()
+    assert all(np.array_equal(capped[n], uncapped[n], equal_nan=True) for n in capped)
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_a_step_longer_than_tau_cannot_make_a_sensor_overshoot(organism, project):
+    """Uncapped, Pichia's pHLm reached 1.6e+36 at dt = 60 s within two hours.
+
+    With the factor at most 1 every measurement is a weighted mean of its
+    initial value and earlier process values, so it stays between them.
+    """
+    run = _measured_run(organism=organism, project=project, seconds=60.0, steps=120)
+    for measured, true in MEASURED.items():
+        values, process = run[measured], run[true][:-1]
+        low = min(values[0], np.nanmin(process))
+        high = max(values[0], np.nanmax(process))
+        assert np.all(np.isfinite(values)), measured
+        assert np.all((values >= low - 1e-9) & (values <= high + 1e-9)), measured

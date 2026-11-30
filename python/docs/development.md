@@ -322,10 +322,11 @@ look at first for a version 4:
 - **Pichia's feed works now, through one deliberate deviation.** Its
   closed-loop feed carried the gains of the pO2 feed controller, sign and all,
   and read a measured concentration that never moved because
-  `meas_transfer_function` converts the step width twice. The gains are
-  measured values now, and Pichia calls `sensor_lag` instead — E. coli keeps
-  the original arithmetic, which its reference run verifies. The full
-  reasoning is the fifth deliberate deviation in `CLAUDE.md`.
+  MATLAB's `meas_transfer_function` converts the step width twice. The gains
+  are measured values now, and Pichia calls `sensor_lag` instead. E. coli
+  kept the original arithmetic until 3.0.1 and calls `sensor_lag` since
+  3.1.0 (F-02). The full reasoning is the fifth deliberate deviation in
+  `CLAUDE.md`.
 - **Pichia's pO2 loop has no operating point.** The stirrer is at a stop 100 %
   of the time and eight gain sets across three orders of magnitude give the
   same RMS to the decimal. It is the oxygen supply, not the controller;

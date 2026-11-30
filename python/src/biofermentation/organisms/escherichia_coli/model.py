@@ -30,8 +30,8 @@ from ..shared import (
     init_controller_states,
     init_physical_constants,
     integrate,
-    meas_transfer_function,
     pt1_filter,
+    sensor_lag,
 )
 from .ode import LuttmannTerms, ode_luttmann, ode_volume
 
@@ -258,11 +258,15 @@ class EscherichiaColi(OrganismModel):
 
         v.QS1in[i] = (v.FR1[prev] * p.cS1R1) / v.VL[i]
 
-        # Measured values, each behind its own first-order lag
-        v.pHLm[i] = meas_transfer_function(v.pHL[prev], v.pHLm[prev], p.taupHL, dt)
-        v.pO2m[i] = meas_transfer_function(v.pO2[prev], v.pO2m[prev], p.taupO2, dt)
-        v.thetaLm[i] = meas_transfer_function(v.thetaL[prev], v.thetaLm[prev], p.tauthetaL, dt)
-        v.cS1Lm[i] = meas_transfer_function(v.cS1L[prev], v.cS1Lm[prev], p.taucS1L, dt)
+        # Measured values, each behind its own first-order lag.
+        # F-02 (FEHLER.md), fixed in 3.1.0: MATLAB's meas_transfer_function
+        # converted dt to hours a second time, so every measured series stood
+        # at its initial value. Nothing in this model reads them; plot, data
+        # table, export and phase conditions do.
+        v.pHLm[i] = sensor_lag(v.pHL[prev], v.pHLm[prev], p.taupHL, dt)
+        v.pO2m[i] = sensor_lag(v.pO2[prev], v.pO2m[prev], p.taupO2, dt)
+        v.thetaLm[i] = sensor_lag(v.thetaL[prev], v.thetaLm[prev], p.tauthetaL, dt)
+        v.cS1Lm[i] = sensor_lag(v.cS1L[prev], v.cS1Lm[prev], p.taucS1L, dt)
 
         v.t[i] = v.t[prev] + dt
 
