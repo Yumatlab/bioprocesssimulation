@@ -691,9 +691,12 @@ pO2 to 24.8 %, and a setpoint of 60 % is reachable with the gassing as it is.
 **A known quirk:** some time series are computed but not stored. The offgas
 fractions are called `xO2` and `xCO2` in the model and have no row at all in
 `variableTab` — what is in there is `xOG`, `xCG`, `xOGin` and `xOL`. What has no
-row is not written, and a resumed run restarts these quantities at their initial
-value. This affects ODE states, so it is not cosmetic; when a resumed project is
-opened, the application writes into the log which quantities are affected.
+row is not written to the time series. Since version 3.1.0 a save also keeps
+the state of the run at its last step — every controller, and the newest value
+of these unstored quantities — so a reopened project goes on exactly where it
+stopped. A project saved by an earlier version cannot: its controllers start
+from zero and these quantities from their initial values, and the log says so
+when it is opened.
 
 ---
 

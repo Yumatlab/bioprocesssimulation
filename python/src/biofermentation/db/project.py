@@ -19,6 +19,7 @@ Three places where this deviates from the MATLAB original, all deliberate:
     section used a connection that had already been closed.
 """
 
+import json
 import math
 import re
 import sqlite3
@@ -403,6 +404,7 @@ def save_project(
     log: list[dict] | None = None,
     info: dict[str, str] | None = None,
     storage_interval: int = 1,
+    run_state: dict | None = None,
 ) -> dict[str, int | list[str]]:
     """The single write at session end. One connection, one transaction.
 
@@ -413,6 +415,10 @@ def save_project(
     Returns what was written, plus 'unknown_parameters' for names in p that
     parameterTab does not know — those are skipped rather than raised over, so
     a typo cannot cost a whole session's results.
+
+    `run_state` is `core.run_state.snapshot()` of the step saved: controller
+    states and what else a step reads beyond the stored series (F-12). One
+    row per project, replaced on every save.
     """
     result: dict[str, int | list[str]] = {
         "parameters": 0,
@@ -427,6 +433,7 @@ def save_project(
         "info": 0,
         "unknown_parameters": [],
         "skipped_parameters": [],
+        "run_state": 0,
     }
 
     with get_connection(db_path) as conn:
@@ -438,9 +445,53 @@ def save_project(
             _save_phases(conn, project_id, phases, result)
         if log:
             _save_log(conn, project_id, log, result)
+        if run_state is not None:
+            _save_run_state(conn, project_id, run_state, result)
         _save_info(conn, project_id, info, result)
 
     return result
+
+
+#: Controller states and the rest of what a step reads beyond the stored
+#: series (F-12 in FEHLER.md; core/run_state.py). One row per project. Created
+#: by the first save that needs it, so a database of any age takes it without
+#: a migration; deleting a project cascades to it.
+RUN_STATE_TABLE = """
+    CREATE TABLE IF NOT EXISTS run_stateTab (
+        projectID     INTEGER PRIMARY KEY
+                      REFERENCES projectTab (projectID) ON DELETE CASCADE ON UPDATE CASCADE,
+        process_time  REAL NOT NULL,
+        state         TEXT NOT NULL
+    )"""
+
+
+def _save_run_state(
+    conn: sqlite3.Connection, project_id: int, run_state: dict, result: dict
+) -> None:
+    conn.execute(RUN_STATE_TABLE)
+    conn.execute(
+        "INSERT OR REPLACE INTO run_stateTab (projectID, process_time, state) VALUES (?, ?, ?)",
+        (project_id, float(run_state["t"]), json.dumps(run_state)),
+    )
+    result["run_state"] = 1
+
+
+def load_run_state(db_path: Path | str, project_id: int) -> dict | None:
+    """The run state saved with a project, or None if there is none.
+
+    None for a project saved before 3.1.0 and for a database that has never
+    had the table.
+    """
+    with get_connection(db_path, readonly=True) as conn:
+        present = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'run_stateTab'"
+        ).fetchone()
+        if not present:
+            return None
+        row = conn.execute(
+            "SELECT state FROM run_stateTab WHERE projectID = ?", (project_id,)
+        ).fetchone()
+    return json.loads(row[0]) if row else None
 
 
 #: What the closing dialog may write back into projectTab. A fixed list, so

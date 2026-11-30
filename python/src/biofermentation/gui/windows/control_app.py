@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from ...control import PhaseStatus
 from ...core import data_budget
+from ...core.run_state import snapshot
 from ...core.simulation_runner import SimulationRunner
 from ...db import load_project_log, save_project_with_backup
 from ...db.models import ProjectSetup
@@ -772,6 +773,14 @@ class ControlWindow(QMainWindow):
         state = self.runner.state
         if state.idx == 0:
             return  # nothing was resumed; there is nothing to report
+        if not state.a.get("restored_state", False):
+            # F-12: saved before 3.1.0, or the stored series end at another
+            # step than the saved state. Same words as the run is in.
+            self.note(
+                f"Resumed at step {state.idx} without the controller states of that step "
+                "(saved before version 3.1.0): every controller starts from zero",
+                "Error",
+            )
         restarted = list(state.a.get("restarted_variables") or ())
         if restarted:
             self.note(
@@ -1640,6 +1649,7 @@ class ControlWindow(QMainWindow):
             log=rows,
             info=info,
             storage_interval=every,
+            run_state=snapshot(state),
         )
         # The ids the write handed out; without them the next save would
         # store the same entries again.

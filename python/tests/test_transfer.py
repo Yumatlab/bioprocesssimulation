@@ -375,6 +375,35 @@ def test_the_time_series_comes_back(db, tmp_path):
     assert series.v["cXL"][-1] == pytest.approx(float(state.v.cXL[state.idx]))
 
 
+def test_an_imported_project_resumes_with_its_controllers(db, tmp_path):
+    """F-12: the manifest carries the run state of the exported step."""
+    from biofermentation.core.runner import DEFAULT_DT, load_project_state, run_steps
+    from biofermentation.organisms import discover_organisms
+
+    discover_organisms()
+    setup = load_phases(db, ECOLI_PROJECT)
+    state, organism = load_project_state(db, ECOLI_PROJECT, dt=DEFAULT_DT)
+    state.p["f_Inoc"] = 1.0
+    state.p["f_InocStart"] = 1.0
+    run_steps(state, organism, 40)
+    assert state.a.cI_agi != 0.0, "nothing to carry"
+
+    folder = tmp_path / "run"
+    folder.mkdir()
+    names = ["t", *sorted(n for n in state.v if n != "t")]
+    with (folder / "variables.csv").open("w", encoding="utf-8") as handle:
+        handle.write(",".join(f"{n} [-]" for n in names) + "\n")
+        for row in range(state.idx + 1):
+            handle.write(",".join(repr(float(state.v[n][row])) for n in names) + "\n")
+    write_manifest(folder, setup, state, files={"variables": "variables.csv"})
+    assert read_package(folder).run_state["step"] == state.idx
+
+    result = import_package(db, folder)
+    resumed, _ = load_project_state(db, result["projectID"], dt=DEFAULT_DT)
+    assert resumed.a.restored_state is True
+    assert resumed.a.cI_agi == state.a.cI_agi
+
+
 def test_a_missing_organism_says_which_one(db, tmp_path):
     folder = _export(db, PICHIA_PROJECT, tmp_path)
     with sqlite3.connect(db) as conn:

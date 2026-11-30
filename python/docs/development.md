@@ -309,8 +309,9 @@ look at first for a version 4:
   missing. While it is missing, every statement about the Pichia numbers is
   unsupported.
 - **`variable_handlingTab` matches neither of the two models.** Seven *E. coli*
-  time series are computed and never stored, ODE states among them. A resumed
-  run restarts them.
+  time series are computed and never stored, ODE states among them. A run
+  saved by 3.1.0 or later resumes them from its run state; a run saved before
+  restarts them.
 - **Unchecked control modes**: `Mode_pH` = Manual, `Mode_temp` = Manual,
   `Mode_pO2` = Aeration / Gasmix / Feed. The reference run does not use them.
 

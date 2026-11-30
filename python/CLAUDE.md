@@ -140,7 +140,8 @@ normales PEP 8.
 
 Die drei Zustandsbehälter behalten ihre Rollen aus MATLAB:
 `p` = Parameter, `v` = Variablen-Zeitreihen, `a` = Hilfsgrößen und
-Reglerzustände (nicht persistiert).
+Reglerzustände (seit 3.1.0 als Schnappschuss des gespeicherten Schritts in
+`run_stateTab`, F-12).
 
 ### Tests
 
@@ -623,10 +624,8 @@ während der Prozess an derselben Stelle steht. Es ist **nicht** dasselbe wie
 die fehlenden Messwerte aus `variable_handlingTab`: dort fehlen Zeitreihen,
 hier fehlt der Zustand des Reglers, und der steht in keiner Tabelle.
 
-**Zu entscheiden, nicht zu reparieren.** Die Reglerzustände zu speichern wäre
-eine bewusste Abweichung vom Original — dieselbe Sorte wie die vier
-Begasungskorrekturen, und sie gehört genauso gemessen und begründet, bevor sie
-bleibt.
+**Behoben in 3.1.0 (F-12, Auftrag des Anwenders 30.11.2026)** — siehe
+„Behobene MATLAB-Fehler in 3.1.0".
 
 ### Ein wieder geöffnetes Projekt ist schon beimpft
 
@@ -1359,6 +1358,22 @@ Zeile in `FEHLER.md` nach „Behoben".
   `a.boiling_steps`; `ControlApp._report_boiling` schreibt die Logzeile nur
   lesend (je Block: Zähler gestiegen = gesiedet). Szenario für Tests: Mantel
   150 °C (`thetaD0`, `thetaDJ_WP`), die Heizung allein schafft 48 °C.
+- **F-12** Reglerzustände. `core/run_state.py`: `snapshot(state)` nimmt aus
+  `a` alle Zahlen, Flags, Texte (ohne `NOT_RUN_STATE`: Anti-Windup-Veto der
+  Installation und Sitzungsbuchhaltung), von jeder `a`-Reihe die letzten
+  **zwei** Werte (Pichia liest `[back]`) und den letzten Wert **jeder**
+  `v`-Reihe; `restore` setzt `a` darüber und füllt aus `v` nur, was die
+  Datenbank als NaN zurückgab (also die nicht gespeicherten Reihen, F-13).
+  Angewandt nur bei gleicher Prozesszeit des letzten Schritts
+  (`abs_tol` 1e-12). `run_stateTab(projectID PK → projectTab CASCADE,
+  process_time, state JSON)` legt `_save_run_state` per `CREATE TABLE IF NOT
+  EXISTS` selbst an — keine Migration, jede alte Datenbank nimmt es.
+  `load_project_state`: mit Schnappschuss kein `_adopt_inoculation`
+  (der Schnappschuss weiß es genau), `restarted_variables` leer. Export: im
+  Manifest (`run_state`), Import reicht es an `save_project` weiter. Gemessen
+  bitgleich gegen den durchgehenden Lauf (`tests/test_run_state.py`).
+  **Stolperstein beim Messen:** `load_project_state` rechnet ohne `dt` mit
+  `DEFAULT_DT` = 18 s, nicht mit den 2 s der Oberfläche.
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen

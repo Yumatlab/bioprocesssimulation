@@ -45,17 +45,22 @@ comparison against the reference run would otherwise become unreadable.
 |---|---|---|
 | **`p`** | parameters: setpoints, constants, modes, flags | yes, `project_parameterTab` |
 | **`v`** | time series: one numpy array per variable across all steps | yes, `dataTab`/`timeTab` |
-| **`a`** | auxiliary quantities and controller states | **no** |
+| **`a`** | auxiliary quantities and controller states | since 3.1.0 as a snapshot of the saved step, `run_stateTab` |
 
 All three are a `Namespace` — a `MutableMapping` with attribute access, so that
 `state.p.pHw` and `state.p["pHw"]` are the same thing. That allows formulas that
 look like the MATLAB template and, at the same time, keys built from names at
 runtime (`p[f"FR{n}max"]`).
 
-> **`a` is not stored** — and that has been the source of several defects.
-> Anything put into `a` that has to survive a restart must be reconstructed from
-> `v` or `p` when loading. The section "Ein wieder geöffnetes Projekt ist schon
-> beimpft" in `CLAUDE.md` tells how that went wrong.
+> **`a` was not stored up to 3.0.1** — and that was the source of several
+> defects: a reopened project started every controller from zero (F-12) and
+> had to read its inoculation back out of the biomass. Since 3.1.0
+> `core/run_state.py` takes a snapshot of `a` (and of the newest value of every
+> series the database does not keep) at the saved step, and restores it when
+> the series end on that step. A project saved before still resumes the old
+> way, and the control window says so. Anything new put into `a` is in the
+> snapshot by itself as long as it is a number, a flag, a text or a
+> controller series.
 
 **The domain notation is kept literally:** `cXL`, `cS1L`, `qXpX`, `NSt`, `kLa`,
 `thetaL`. The `pep8-naming` rules are deliberately switched off for it in

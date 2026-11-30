@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from ..core.run_state import snapshot
 from .connection import get_connection
 from .models import Condition, Phase, VariableSeries
 from .project import create_project, save_project, unique_project_name
@@ -65,6 +66,9 @@ class ProjectPackage:
     #: Name of the CSV holding the time series, relative to the folder.
     variables_file: str | None = None
     log_file: str | None = None
+    #: core.run_state.snapshot() of the exported step (F-12); None for an
+    #: export of a project that never ran, or one written before 3.1.0.
+    run_state: dict | None = None
 
 
 # ------------------------------------------------------------- writing --
@@ -94,6 +98,11 @@ def write_manifest(folder: Path | str, setup, state, *, files: dict[str, str]) -
         "parameters": {name: _plain(value) for name, value in state.p.items()},
         "phases": [_phase_payload(phase) for phase in setup.phases],
     }
+    if state.idx > 0:
+        # The controllers of the last step, so the imported project resumes
+        # where this one stands. Applied on import only if the table carries
+        # that step to the digit (core.run_state.restore).
+        payload["run_state"] = snapshot(state)
     path = folder / MANIFEST
     path.write_text(
         yaml.safe_dump(payload, sort_keys=False, allow_unicode=True, width=100),
@@ -168,6 +177,7 @@ def read_package(folder: Path | str) -> ProjectPackage:
         phases=list(raw.get("phases") or []),
         variables_file=files.get("variables"),
         log_file=files.get("log"),
+        run_state=raw.get("run_state"),
     )
 
 
@@ -225,6 +235,7 @@ def import_package(db_path: Path | str, folder: Path | str, *, name: str | None 
         p=package.parameters or None,
         series=series,
         phases=phases or None,
+        run_state=package.run_state if series is not None else None,
     )
     result["projectID"] = project_id
     result["name"] = title

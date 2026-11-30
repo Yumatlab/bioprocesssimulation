@@ -1473,6 +1473,51 @@ def test_a_resumed_run_says_what_it_could_not_bring_back(qapp, db_copy):
         assert name in restarted
 
 
+def test_a_window_save_brings_the_controllers_back(window, qapp, db_copy):
+    """F-12: what the window saves, a reopened project resumes from.
+
+    Saved without a run state — as before 3.1.0 — the reopened window says
+    that every controller starts from zero; saved by the window, it does not,
+    and the controllers are where they were.
+    """
+    for _ in range(3):
+        window.runner._on_tick()
+    window.save(announce=False)
+    saved = window.runner.state
+
+    resumed, organism = load_project_state(db_copy, PICHIA_PROJECT)
+    assert resumed.a.restored_state is True
+    assert resumed.a.cE_agi == saved.a.cE_agi
+    reopened = ControlWindow(
+        load_phases(db_copy, PICHIA_PROJECT), SimulationRunner(organism, resumed), db_copy
+    )
+    said = [entry.message for entry in reopened.log_view.entries if not entry.restored]
+    assert not any("controller states" in line for line in said)
+
+
+def test_a_project_saved_before_3_1_says_its_controllers_restart(qapp, db_copy):
+    from biofermentation.db import save_project
+    from biofermentation.db.models import VariableSeries
+
+    setup = load_phases(db_copy, PICHIA_PROJECT)
+    state, organism = load_project_state(db_copy, PICHIA_PROJECT)
+    runner = SimulationRunner(organism, state, phases=PhaseAutomaton.from_setup(setup))
+    for _ in range(3):
+        runner._on_tick()
+    trimmed = state.trimmed()
+    save_project(
+        db_copy,
+        PICHIA_PROJECT,
+        series=VariableSeries(t=trimmed["t"], v=trimmed, real_t=[""] * (state.idx + 1)),
+    )
+    resumed, organism = load_project_state(db_copy, PICHIA_PROJECT)
+    window = ControlWindow(
+        load_phases(db_copy, PICHIA_PROJECT), SimulationRunner(organism, resumed), db_copy
+    )
+    said = [entry.message for entry in window.log_view.entries if not entry.restored]
+    assert any("every controller starts from zero" in line for line in said)
+
+
 def test_a_fresh_project_reports_nothing_about_resuming(qapp, db_copy):
     """There is nothing to warn about when nothing was resumed."""
     setup = load_phases(db_copy, PICHIA_PROJECT)

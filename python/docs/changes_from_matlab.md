@@ -389,6 +389,29 @@ Below 100 °C neither line is reached: twelve runs over two hours (pO2 modes
 0–4, closed-loop feeds, both organisms) and both verification records are
 identical to the digit.
 
+### 1.19 A reopened project resumes with its controllers — 3.1.0 (F-12)
+
+**MATLAB:** the database keeps parameters and time series. What a step also
+reads — the integrators, filters and outputs of every controller, the time
+of inoculation, flags, all in `a` — was never stored, and loading a project
+initialised it afresh: every controller started from zero.
+**Now:** a save also writes a snapshot of `a` at the saved step, together
+with the newest value of every series the database does not keep (among them
+the ODE states `xO2` and `xCO2`, F-13), into `run_stateTab`. Loading applies
+it if the stored series end on that step, which they always do after a save
+of this version — the last computed step is always written, whatever the
+storage resolution. Project exports carry it in their manifest.
+**Why:** a pause to save is not an event of the process. A controller that
+forgets its integrator because the operator saved is a different experiment
+from the one the operator was running.
+**Effect (measured):** *E. coli* 716, Δt = 2 s, one hour, save, reopen, one
+more hour, against the same two hours without a pause. Without the snapshot
+(as before): agitation integrator 0.257 → 0, stirrer at the end 1425 → 450
+rpm, pO2 RMS of the second hour 5.92 → 9.06, biomass 5.828 → 5.645 g/l, 42
+series differ. With it: the second hour is identical to the digit, for
+*Pichia* as well. A project saved before 3.1.0 has no snapshot and resumes as
+before; the control window logs that every controller starts from zero.
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -422,6 +445,7 @@ All of these keep the stored data; none rewrites a value of a stored run.
 | Stored resolution (one step in *n*) | 3.0.0 | file size without changing Δt |
 | Data limit (5 million values) | 3.0.1 | reopening a larger project needs more memory than a laptop can be counted on to give (measured) |
 | Process templates (three tables) | 3.0.1 | new |
+| Run state of the saved step (`run_stateTab`) | 3.1.0 | a reopened project went on with every controller at zero (F-12, section 1.19) |
 
 ---
 
@@ -441,11 +465,10 @@ taken for one:
 ## 5. Inherited from MATLAB and still open
 
 The errors of the original that 3.0.1 still contains are listed with their
-effect in `FEHLER.md`, section 2 — among them the controller states lost on
-reopening (F-12). Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
+effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
-F-36 (section 1.18). Each one that is fixed moves into this document with its
+F-36 (section 1.18), F-12 (section 1.19). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

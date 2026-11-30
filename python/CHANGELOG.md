@@ -50,7 +50,15 @@ verified state before that is version 3.0.1.
 - **F-36** The vapour pressure at the boiling point takes the temperature in
   kelvin: 1.04 bar at 100 °C instead of 15.8.
 
-These eight leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-12** A saved project keeps the state of its controllers. Reopened, it
+  goes on exactly where it stopped — measured identical to the digit against
+  a run that never stopped. Before, every controller started from zero
+  (*E. coli*: stirrer 1425 → 450 rpm, pO2 RMS 5.92 → 9.06 in the hour after).
+  New table `run_stateTab`, created by the first save; carried in project
+  exports. A project saved by an earlier version resumes as before, and the
+  log says so.
+
+These nine leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

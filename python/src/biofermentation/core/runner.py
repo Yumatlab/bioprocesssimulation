@@ -13,6 +13,7 @@ import numpy as np
 
 from ..organisms.base import OrganismModel
 from ..organisms.registry import discover_organisms, get_organism
+from .run_state import restore
 from .state import Namespace, SimulationState
 
 # Step width in hours. MATLAB's app.a.deltat; 0.005 h is 18 seconds.
@@ -95,7 +96,7 @@ def load_project_state(
     at the last stored step. The import is local because core/ has no business
     depending on the database when a caller only wants run_simulation().
     """
-    from ..db.project import load_phases, load_project_variables
+    from ..db.project import load_phases, load_project_variables, load_run_state
 
     setup = load_phases(db_path, project_id)
     discover_organisms()
@@ -108,10 +109,18 @@ def load_project_state(
 
     stored = load_project_variables(db_path, project_id)
     if stored.n > 0:
-        state.a.skipped_variables = _adopt(state, stored.t, stored.v)
+        skipped = _adopt(state, stored.t, stored.v)
         organism.initialize(state)  # rebuild a, keep v
+        # F-12: controllers, inoculation and unstored series as they were at
+        # the saved step. Without a run state (saved before 3.1.0) the run
+        # resumes as it always did: controllers at zero, the inoculation read
+        # back from the biomass, unstored series from their start values.
+        restored = restore(state, load_run_state(db_path, project_id))
+        state.a.skipped_variables = skipped
+        state.a.restored_state = restored
         state.a.restarted_variables = _restart_unstored(state)
-        _adopt_inoculation(state)
+        if not restored:
+            _adopt_inoculation(state)
 
     return state, organism
 
