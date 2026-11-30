@@ -424,18 +424,9 @@ class PichiaPastoris(OrganismModel):
             # change no longer produces a derivative kick.
             a.cD_agi = -p.KD_agi * (v.pO2[prev] - v.pO2[back]) / dt
 
-            # **The switch replaces the original's clamp, it does not join
-            # it.** What the source does here is anti-windup with the wrong
-            # unit: cI_agi is a normalised term that yNSt clamps to [0.3, 1],
-            # and the limit applied to it is NStmax in rpm. The upper bound of
-            # 1500 can never bind; the lower bound of 0 does, and it stops the
-            # integral from ever going negative — so once the stirrer has been
-            # driven up it cannot be brought down again, and pO2 stays above
-            # its setpoint for the rest of the run. Measured on project 519,
-            # Mode_pO2 = 1: pO2 = 112.6 % with NSt at its maximum of 1500 rpm.
-            #
-            # Off, that is reproduced exactly. On, the integral is held only
-            # when the output is already at one of *its own* limits and the
+            # **The switch replaces the clamp below, it does not join it.**
+            # Off, the integral is clamped to [0, 1] after the step; on, it is
+            # held only while the output is at one of its own limits and the
             # increment points further out.
             active = anti_windup(p, a, "f_awpO2")
             a.cI_agi = integrate(
@@ -448,7 +439,12 @@ class PichiaPastoris(OrganismModel):
             )
             yNSt = clamp(a.cP_agi + a.cI_agi + a.cD_agi, 0.3, 1.0)
             if not active:
-                a.cI_agi = clamp(a.cI_agi, 0.0, p.NStmax)
+                # F-06 (FEHLER.md), fixed in 3.1.0: MATLAB clamped this
+                # normalised integral to [0, NStmax] — 1500, in rpm. In its own
+                # unit the range is [0, 1]. Measured on project 519 with a
+                # setpoint of 115 %: the integral reached 120 before. The lower
+                # bound was in the right unit all along and is what it was.
+                a.cI_agi = clamp(a.cI_agi, 0.0, 1.0)
             v.NSt[i] = yNSt * p.NStmax
 
         elif p.Mode_pO2 == 2:  # aeration

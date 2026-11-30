@@ -1017,13 +1017,15 @@ def test_pichia_reads_the_same_three_flags(registry):
 
 
 def test_the_pichia_stirrer_integral_can_only_fall_with_the_switch_on(registry):
-    """The original clamps the integral in the wrong unit; the switch replaces it.
+    """With the switch off the integral is clamped at 0; on, it is free.
 
-    `clamp(cI_agi, 0, NStmax)` is anti-windup applied to a normalised term with
-    a limit in rpm: the upper bound of 1500 cannot bind, the lower bound of 0
-    always can, and once the stirrer has been driven up the integral can never
-    come back down. Measured on the shipped Pichia parameters, Mode_pO2 = 1:
-    pO2 ends at 108.7 % with the switch off and at 78.3 % with it on.
+    Off, the integral stays in [0, 1] (F-06 put the upper bound into its own
+    unit; MATLAB had 1500 rpm). Held at 0, only the P part stands against the
+    derivative, which on the measurement with KD/dt of about 27 kicks the
+    stirrer to its maximum at every dip of pO2. On, the integral goes
+    negative and the kicks no longer reach. Measured on the shipped Pichia
+    parameters, Mode_pO2 = 1: pO2 ends at 108.7 % with the switch off and at
+    78.3 % with it on.
     """
     import numpy as np
 

@@ -412,6 +412,31 @@ series differ. With it: the second hour is identical to the digit, for
 *Pichia* as well. A project saved before 3.1.0 has no snapshot and resumes as
 before; the control window logs that every controller starts from zero.
 
+### 1.20 *Pichia*'s stirrer integral clamped in its own unit — 3.1.0 (F-06)
+
+**MATLAB:** with anti-windup off, the agitation controller of *Pichia*
+clamped its integral to [0, `NStmax`]. The integral is normalised — the
+output is clamped to [0.3, 1] and multiplied by `NStmax` only afterwards — so
+the upper bound of 1500 (rpm) was in the wrong unit and never acted.
+**Now:** [0, 1]. The anti-windup switch still replaces the clamp when it is
+on (section 1.3), and it stays off by default, as everywhere.
+**Why:** the bound is meant to keep the integral inside what the actuator
+can do; in rpm it kept nothing.
+**Effect (measured):** project 519, `Mode_pO2` = 1, eight hours. At the
+shipped setpoint of 20 % pO2 never falls below it, the integral stays below
+1 and the run is the same to the digit. At a setpoint of 115 % the integral
+ran up to 120 before and stays at 1 now: the stirrer at its maximum 47 %
+instead of 63 % of the time, pO2 RMS 8.11 instead of 7.54 (6.28 with the
+switch on). The loop is not a good one either way — see the next paragraph.
+**What the lower bound does — corrected.** The earlier description said the
+bound of 0 kept a stirrer that had been driven up from coming down. Measured,
+it does not: with the integral at 0 the stirrer sits at its minimum whenever
+pO2 is above the setpoint. What it does is leave only the P part against the
+derivative, which acts on the measurement with KD/Δt of about 27 and kicks
+the stirrer to its maximum at every dip of pO2 — 18 % of the time at the
+shipped setpoint. With the switch on the integral goes negative and the kicks
+no longer reach (0.3 %).
+
 ---
 
 ## 2. Changes to what the operator sees (the run is the same)
@@ -468,7 +493,7 @@ The errors of the original that 3.0.1 still contains are listed with their
 effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-04 (section
 1.11), F-05 (section 1.12), F-10 (section 1.13), F-08 (section 1.14),
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
-F-36 (section 1.18), F-12 (section 1.19). Each one that is fixed moves into this document with its
+F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

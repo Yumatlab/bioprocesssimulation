@@ -1134,8 +1134,12 @@ als Test festgehalten.
 1. **Das Anti-Windup des Rührerreglers steht in der falschen Einheit.**
    `clamp(cI_agi, 0, NStmax)` begrenzt einen normierten Term mit einer Grenze
    in min⁻¹: die Obergrenze 1500 kann nie greifen, die Untergrenze 0 immer —
-   der I-Anteil kann nicht mehr negativ werden, und ein einmal hochgefahrener
-   Rührer kommt nicht mehr herunter. Gemessen an Projekt 519, `Mode_pO2` = 1:
+   der I-Anteil kann nicht mehr negativ werden. (**Korrigiert 30.11.2026,
+   F-06:** dass der Rührer deshalb nicht mehr herunterkommt, stimmt nicht —
+   mit I = 0 steht er am Minimum, sobald pO2 über dem Sollwert liegt. Ans
+   Maximum stößt ihn der D-Anteil auf der Messung, KD/Δt ≈ 27, gegen den mit
+   I = 0 nur P steht. Die Obergrenze ist seit 3.1.0 in der richtigen Einheit,
+   [0, 1].) Gemessen an Projekt 519, `Mode_pO2` = 1:
    pO2 endet bei **108,7 %** mit abgeschaltetem Schalter und bei **78,3 %**
    mit eingeschaltetem (RMS gegen 20 %: 96 → 72). Der Schalter **ersetzt** die
    Klammer, er tritt nicht neben sie: aus ist bitgleich die Quelle, an ist
@@ -1374,6 +1378,13 @@ Zeile in `FEHLER.md` nach „Behoben".
   bitgleich gegen den durchgehenden Lauf (`tests/test_run_state.py`).
   **Stolperstein beim Messen:** `load_project_state` rechnet ohne `dt` mit
   `DEFAULT_DT` = 18 s, nicht mit den 2 s der Oberfläche.
+- **F-06** Pichia-Rührerregler: `clamp(cI_agi, 0, 1)` statt `NStmax`,
+  Entscheidung des Anwenders (Schaltervorgabe bleibt aus). Beim
+  mitgelieferten Sollwert bitgleich — bewiesen über „I-Anteil bleibt < 1",
+  weil die Klemme inline steht und keine Gegenprobe-Unterklasse ohne Kopie
+  der ganzen Methode ginge. Szenario, in dem die Obergrenze greift: Sollwert
+  115 %, ab Schritt 1661. Die alte Begründung (Untergrenze hält den Rührer
+  oben) war falsch, siehe Befund 1 unter „Pichia bleibt außen vor".
 - **F-04** pH-Pumpen mit eigener Grenze. Beim Testen gelernt: Pichias Medium
   springt im ersten Schritt von `pH0` = 5,0 auf pH 7,41 (chemisches
   Gleichgewicht); ein Sollwert relativ zu `pH0` liegt dort auf der falschen

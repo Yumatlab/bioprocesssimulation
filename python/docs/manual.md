@@ -227,11 +227,12 @@ between −2.3 and +3.2 over a two-hour batch against a setpoint 12 K away, on a
 loop whose stops sit at −10 and +10000. There is nothing there to wind up, and a
 switch that changes nothing would only suggest otherwise.
 
-**For *Pichia* the switch does more than hold an integrator.** Its stirrer
-controller carries an anti-windup of its own from the MATLAB source, written in
-the wrong unit: it keeps the integral from ever going negative, so a stirrer
-that has once been driven up cannot come down again. With the switch off that
-is reproduced exactly; with it on, the integral is free and pO2 ends at 78 %
+**For *Pichia* the switch does more than hold an integrator.** With the switch
+off, its stirrer controller clamps the integral to [0, 1] — a clamp from the
+MATLAB source, whose upper bound was written in rpm until version 3.1.0. Held
+at 0, the integral leaves only the P part against the derivative, which kicks
+the stirrer to its maximum at every dip of pO2. With the switch on the
+integral may go negative, the kicks no longer reach, and pO2 ends at 78 %
 instead of 109 % on the shipped Pichia project. Neither reaches the 20 %
 setpoint — see section 10.
 

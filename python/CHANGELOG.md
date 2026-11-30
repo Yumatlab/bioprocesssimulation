@@ -58,7 +58,12 @@ verified state before that is version 3.0.1.
   exports. A project saved by an earlier version resumes as before, and the
   log says so.
 
-These nine leave the *E. coli* verification record of 3.0.1 unchanged to the
+- **F-06** *Pichia*'s stirrer controller, anti-windup off: its integral is
+  clamped to [0, 1], the range of its own unit; MATLAB used 1500 (rpm), so
+  above a reachable setpoint the integral could run up to 120. At the shipped
+  setpoint nothing changes.
+
+These ten leave the *E. coli* verification record of 3.0.1 unchanged to the
 digit.
 
 - **F-02** The measured values of *E. coli* (pH, temperature, pO2, glucose)

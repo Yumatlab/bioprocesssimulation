@@ -707,3 +707,32 @@ def test_a_run_below_boiling_never_enters_the_boiling_branch(organism, project):
     run_steps(state, model, 600)
     assert state.a.get("boiling_steps", 0) == 0
     assert np.nanmax(state.v.thetaL[: state.idx + 1]) < 100.0
+
+
+# --------------------------- F-06: the Pichia stirrer integral in rpm --
+#
+# With anti-windup off, MATLAB clamped the normalised integral of the
+# agitation controller to [0, NStmax] = [0, 1500]; in its own unit the range
+# is [0, 1]. At the shipped setpoint of 20 % pO2 never falls below it and the
+# upper bound never acts; at 115 % the integral reached 120 (from step 1661).
+
+
+def _agitation(pO2w, steps):
+    state, model = _state(
+        "pichia_pastoris", 519, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=1.0, pO2w=pO2w
+    )
+    largest = 0.0
+    for _ in range(steps):
+        run_steps(state, model, 1)
+        largest = max(largest, state.a.cI_agi)
+        assert 0.0 <= state.a.cI_agi <= 1.0, state.idx
+    return largest
+
+
+def test_the_stirrer_integral_stays_in_its_own_unit():
+    assert _agitation(115.0, 2400) == 1.0, "the upper bound acted"
+
+
+def test_at_the_shipped_setpoint_the_upper_bound_never_acts():
+    """Below 1 throughout, so the old bound of 1500 gave the same numbers."""
+    assert _agitation(20.0, 3600) < 1.0
