@@ -1156,6 +1156,10 @@ als Test festgehalten.
    Klammer, er tritt nicht neben sie: aus ist bitgleich die Quelle, an ist
    konditionale Integration an den echten Grenzen [0,3, 1,0]. Nachgemessen über
    alle vier pO2-Modi: mit allen Schaltern aus ist der Lauf bitgleich zu vorher.
+   (**Seit 3.2.0, F-37:** beide Läufe enden bei 78,2 %. Der D-Anteil stieß den
+   Rührer nur an, weil pO2 numerisch schwang; jetzt steht er am Minimum, die
+   Kultur ist versorgungsbegrenzt. Der Test prüft den Schalter jetzt an der
+   Obergrenze, Sollwert 115 %.)
 2. **Die Verstärkungen des Methanol-Feeds haben das falsche Vorzeichen.**
    `KP_feedR2`/`KI_feedR2`/`KD_feedR2` = −2/−15/−0,009 sind **exakt** die Werte
    von `KP_feedpO2`/`KI_feedpO2`/`KD_feedpO2` — dort ist ein negatives
@@ -1232,14 +1236,15 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
 - **Sprungversuche als Differenz zweier Kopien**, Arbeitspunkt bei 2 s
   angefahren, Δt erst an den Kopien umgestellt, übrige Kreise festgehalten.
   Sonst misst man Wachstum, Arbeitspunkte oder die Rührerwärme (∝ NSt³) mit.
-- **F-37:** OTR und OUR gehen als Konstanten des Vorschritts in die ODE. Ab
-  kLa·Δt ≈ 1 ist die Sauerstoffbilanz im offenen Kreis instabil — bei kLa bis
-  615 h⁻¹ also ab Δt ≈ 6 s. Bei 5 s holt Neuabstimmen die Regelgüte von 2 s
-  zurück (Rührer RMS 9,42 → 0,25), bei 10 s nicht (bestes Raster 4,25).
+- **F-37:** OTR und OUR gingen als Konstanten des Vorschritts in die ODE. Ab
+  kLa·Δt ≈ 1 war die Sauerstoffbilanz im offenen Kreis instabil — bei kLa bis
+  615 h⁻¹ also ab Δt ≈ 6 s. **Behoben in 3.2.0** (siehe „Behobene MATLAB-Fehler
+  in 3.2.0"); danach Phase 0 neu gemessen, Ergebnis im Plan.
 - **Projekt 716 trägt die alten pO2-Verstärkungen**, die abgestimmten stehen
   nur im Modell „Escherichia model". Wer an 716 misst, misst die alten.
-- **Pichias `KD_agi` macht den Rührerregler zum Zweipunktregler** (siehe
-  `FEHLER.md`, Prüflücken).
+- **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
+  nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
+  Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).
 
 ### Offen aus Phase 3
 
@@ -1477,6 +1482,33 @@ Zeile in `FEHLER.md` nach „Behoben".
 
 **3.1.0 abgeschlossen am 30.11.2026** (CHANGELOG datiert). Tag `v3.1.0`
 erst nach grüner CI auf allen drei Systemen für den Abschluss-Commit.
+
+### Behobene MATLAB-Fehler in 3.2.0
+
+Gleiches Vorgehen wie in 3.1.0. Die Fehler kommen aus Phase 0 des
+Reglerwerkzeugs (`Projektplan_Regleroptimierung.md`).
+
+- **F-37** Sauerstoffbilanz. `OxygenExchange` (`organisms/shared.py`) hält die
+  Konstanten des Schritts — genau die Werte, aus denen MATLAB `OTR[i]` und
+  `OUR[i]` rechnete (`OTRmax[prev]`, `xOGin[prev]`, `RQ[prev]`, `a.StO`,
+  `a.qXpXSgr`, die `_growth` dafür in `a` ablegt) — und rechnet OTR und OUR
+  beim `cOL`/`cX`, das der Löser gerade hat. `LuttmannTerms.oxygen` trägt sie
+  in die ODE; `None` heißt MATLABs Konstanten. Nach der ODE werden `OTR[i]`
+  und `OUR[i]` aus dem Endzustand neu geschrieben. Naht `_oxygen_exchange`,
+  Original `None` in `tests/matlab_arithmetic.py`; das Protokoll von 3.0.1
+  bleibt auf die Stelle (`verification_record.py translation` vorher/nachher
+  identisch). **Folgen in Tests:** die F-34-Tests rechnen beidseitig mit
+  MATLABs Sauerstoffarithmetik (`_matlab_oxygen`), denn F-34 ist eine
+  Korrektur darin; der Pichia-Anti-Windup-Test prüfte ein Artefakt von F-37
+  (D-Anteil auf schwingender Messung) und prüft den Schalter jetzt an der
+  Obergrenze (Sollwert 115 %). Gegenprobe: Naht auf `None` → die drei
+  Verhaltenstests rot. Rechenzeit +6 bis 11 %. Eine Grenze bleibt bewusst:
+  Wachstum und Substrataufnahme sind weiter je Schritt eingefroren (aus
+  `cOL[prev]`); steif ist nur der Sauerstoff, und nur der ist umgestellt.
+  **Ältere Messzahlen** zu den Reglern in diesem Dokument (Abschnitte
+  „Reglereinstellung", „Pichia bleibt außen vor", `tune_po2.py`,
+  `tune_pichia.py`) sind vor 3.2.0 gemessen. Wer sich auf eine davon stützt,
+  misst sie neu; nachgemessen ist bisher nur Phase 0 des Reglerwerkzeugs.
 
 ### Eine Versionsnummer, drei Stellen, die sie zeigen
 

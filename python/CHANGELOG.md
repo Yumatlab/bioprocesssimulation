@@ -9,6 +9,25 @@ translation, the second a step that changes what a run computes.
 
 ---
 
+## 3.2.0 — in progress
+
+Errors found while measuring the loops for the controller tuning tool
+(`Projektplan_Regleroptimierung.md`, phase 0). Each fix is recorded in
+`docs/changes_from_matlab.md` with its measured effect.
+
+### Fixed (errors inherited from MATLAB)
+
+- **F-37** Oxygen transfer and uptake follow the dissolved oxygen within a
+  step. MATLAB handed the oxygen balance the rates of the step before, which
+  made it diverge from a step width of about 6 s even without a controller
+  (pO2 up to 800 % at 30 s) and made the uptake jump near oxygen limitation
+  even at 2 s. Now the oxygen loops behave the same at 2, 5 and 10 s, and the
+  gains found at 2 s still hold at 5 s (agitation: pO2 RMS 0.25 instead of
+  9.4). *Pichia*'s stirrer no longer jumps between its limits. The
+  *E. coli* verification record of 3.0.1 stays reproducible; the shipped
+  model now differs from MATLAB in the oxygen loop (pO2 by up to 4
+  percentage points over the compared window). A run takes 6 to 11 % longer.
+
 ## 3.1.0 — 2026-11-30
 
 Fixing errors inherited from MATLAB (`FEHLER.md`, section 2). Each fix is

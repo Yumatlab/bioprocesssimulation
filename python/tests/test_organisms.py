@@ -1011,19 +1011,24 @@ def test_pichia_reads_the_same_three_flags(registry):
     assert read == offered
 
 
-def test_the_pichia_stirrer_integral_can_only_fall_with_the_switch_on(registry):
-    """With the switch off the integral is clamped at 0; on, it is free.
+def test_the_pichia_stirrer_switch_replaces_the_clamp(registry):
+    """Off, the integral is clamped to [0, 1]; on, the clamp is gone.
 
-    Off, the integral stays in [0, 1] (F-06 put the upper bound into its own
-    unit; MATLAB had 1500 rpm). Held at 0, only the P part stands against the
-    derivative, which on the measurement with KD/dt of about 27 kicks the
-    stirrer to its maximum at every dip of pO2. On, the integral goes
-    negative and the kicks no longer reach. Measured on the shipped Pichia
-    parameters, Mode_pO2 = 1: pO2 ends at 108.7 % with the switch off and at
-    78.3 % with it on.
+    The switch replaces the clamp, it does not join it: on, the integral is
+    held only while the output sits at a limit and the increment points
+    further out. Against an unreachable setpoint of 115 % (the scenario of
+    F-06) the clamp holds it at 1; without it, the derivative on the
+    measurement keeps the output off the limit often enough for the integral
+    to pass 1 — measured 12.6 after an hour.
+
+    This test used to show the integral falling below zero with the switch on
+    at the shipped setpoint of 20 %, and pO2 at 108.7 % against 78.3 %. That
+    was F-37: MATLAB's explicit oxygen coupling made pO2 ring at kLa·Δt =
+    0.34, the derivative kicked the stirrer to its maximum at every dip, and
+    the switch let the integral answer. Since 3.2.0 the stirrer rests at its
+    minimum there with or without the switch (pO2 78.2 % both), because the
+    culture really needs less oxygen than the slowest stirrer brings.
     """
-    import numpy as np
-
     from biofermentation.core.runner import build_state, run_steps
     from biofermentation.db import load_phases
     from biofermentation.organisms import get_organism
@@ -1033,20 +1038,19 @@ def test_the_pichia_stirrer_integral_can_only_fall_with_the_switch_on(registry):
             "f_Inoc": 1.0,
             "f_InocStart": 1.0,
             "Mode_pO2": 1.0,
+            "pO2w": 115.0,
         } | extra
         model = get_organism("pichia_pastoris")
         state = build_state(p, model, dt=2 / 3600)
         run_steps(state, model, 1800)
-        return state, float(np.asarray(state.v.pO2)[state.idx])
+        return state
 
-    off_state, off_pO2 = run({})
-    on_state, on_pO2 = run({"f_awpO2": 1.0})
+    off = run({})
+    on = run({"f_awpO2": 1.0})
 
-    assert off_state.a.cI_agi >= 0.0, "the original's clamp keeps the integral positive"
-    assert on_state.a.cI_agi < off_state.a.cI_agi, "released, it can fall again"
-    # The setpoint is 20 %; neither run reaches it (see tools/tune_pichia.py),
-    # but the released integrator gets measurably closer.
-    assert on_pO2 < off_pO2 - 20.0, f"off {off_pO2:.1f} %, on {on_pO2:.1f} %"
+    assert 0.0 <= off.a.cI_agi <= 1.0, "off, the clamp holds the integral in [0, 1]"
+    assert off.a.cI_agi == 1.0, "the unreachable setpoint drives it to the upper bound"
+    assert on.a.cI_agi > 1.0, "on, there is no clamp to stop it"
 
 
 def test_both_organisms_measure_with_sensor_lag(registry):

@@ -568,6 +568,23 @@ def test_the_pichia_aeration_controller_reads_one_step():
 OTR_RUNS = [("escherichia_coli", 716, 1.0), ("pichia_pastoris", 519, 1.0)]
 
 
+def _matlab_oxygen(organism: str):
+    """The shipped model with MATLAB's oxygen arithmetic put back (F-37).
+
+    F-34 is a fix inside that arithmetic: OTR[i] from values of the step
+    before. Since 3.2.0 the stored OTR comes from the state the solver ends
+    on (F-37) and is clamped there, so the comparison runs on both sides with
+    the constants MATLAB passed the oxygen balance.
+    """
+    base = type(get_organism(organism))
+
+    class MatlabOxygen(base):
+        def _oxygen_exchange(self, state, prev):
+            return None
+
+    return MatlabOxygen
+
+
 def _with_matlab_otr(organism: str):
     """The model with MATLAB's clamp of the previous slot, for comparison.
 
@@ -575,7 +592,7 @@ def _with_matlab_otr(organism: str):
     inputs of the formula are all values of the previous step, which the step
     does not touch.
     """
-    base = type(get_organism(organism))
+    base = _matlab_oxygen(organism)
 
     class Original(base):
         def _growth(self, state, prev, i, CHL):
@@ -607,7 +624,7 @@ def test_the_newest_otr_is_never_below_zero(organism, project, mode):
 def test_the_otr_fix_changes_no_number_the_model_computes_with(organism, project, mode):
     """Every series identical; OTR itself only in the newest slot."""
     runs, newest = [], []
-    for model in (get_organism(organism), _with_matlab_otr(organism)):
+    for model in (_matlab_oxygen(organism)(), _with_matlab_otr(organism)):
         state, model = _state(
             organism, project, model=model, f_Inoc=1.0, f_InocStart=1.0, Mode_pO2=mode
         )
@@ -781,3 +798,98 @@ def test_a_negative_cooling_gain_does_not_heat(organism, project):
     """MATLAB's comment names KP = -10; with it the flow would turn negative."""
     flows, _ = _cooling(organism, project, 300, KP_temp2c=-10.0, **COOL_DOWN)
     assert flows.min() >= 0.0
+
+
+# ------------- F-37: OTR and OUR inside the oxygen balance (3.2.0) --
+#
+# MATLAB handed the balance of dissolved oxygen the OTR and OUR of the step
+# before, as constants — OTR computed from cOL two steps back. An explicit
+# transfer term with a two-step delay: it rings from kLa·Δt ≈ 0.25 and
+# diverges from ≈ 1, in open loop. The solver now evaluates both at the cOL it
+# is integrating. The tests run the stirrer at a fixed speed (Mode_pO2 = 0),
+# so no controller takes part.
+
+
+def _zigzags(values: np.ndarray) -> int:
+    """Steps where the series turns round by more than 1 % of its range."""
+    d = np.diff(values)
+    big = np.abs(d[1:]) > 0.01 * max(float(np.nanmax(np.abs(values))), 1e-9)
+    return int(((np.sign(d[1:]) != np.sign(d[:-1])) & big).sum())
+
+
+def _open_loop(organism, project, dt_s, hours, model=None, **parameters):
+    model = model or get_organism(organism)
+    p = dict(load_phases(TEMPLATE_DB, project).p) | {
+        "f_Inoc": 1.0,
+        "f_InocStart": 1.0,
+        "Mode_pO2": 0.0,
+        "NStw": 1500.0,
+        "deltatsec": float(dt_s),
+    }
+    p.update(parameters)
+    state = build_state(p, model, dt=dt_s / 3600)
+    run_steps(state, model, round(hours * 3600 / dt_s))
+    n = state.idx + 1
+    return {name: np.asarray(state.v[name][:n], float) for name in ("t", "pO2", "OUR")}
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_exchange_gives_matlabs_rates_at_matlabs_concentration(organism, project):
+    """Only the coupling changes: fed what MATLAB used, the exchange returns MATLAB's rates.
+
+    Run with MATLAB's arithmetic, every step's OTR and OUR are recomputed from
+    the exchange of that step at the concentrations MATLAB read — cOL two
+    steps back for the transfer, one step back for the uptake.
+    """
+    from biofermentation.organisms.shared import oxygen_exchange
+
+    state, model = _state(
+        organism, project, model=_matlab_oxygen(organism)(), f_Inoc=1.0, f_InocStart=1.0
+    )
+    checked = 0
+    for _ in range(300):
+        run_steps(state, model, 1)
+        v, a, i = state.v, state.a, state.idx
+        prev = i - 1
+        exchange = oxygen_exchange(state, prev)
+        assert exchange.otr(v.xOL[prev] * a.cOLmax) == pytest.approx(v.OTR[i], rel=1e-12, abs=1e-15)
+        assert exchange.our(v.cOL[prev], v.cXL[prev]) == pytest.approx(v.OUR[i], rel=1e-14)
+        checked += v.OTR[i] > 0 and v.OUR[i] > 0
+    assert checked > 200, "the rates were not trivially zero"
+
+
+@pytest.mark.parametrize(("organism", "project"), ORGANISMS)
+def test_the_oxygen_balance_holds_at_ten_seconds(organism, project):
+    """Stirrer at its maximum, kLa·Δt above 1 at 10 s: MATLAB's balance diverges.
+
+    Against the same run at 2 s, one hour, no controller.
+    """
+    deviations = {}
+    for label, factory in (("fixed", lambda: None), ("matlab", _matlab_oxygen(organism))):
+        fine = _open_loop(organism, project, 2, 1.0, model=factory())
+        coarse = _open_loop(organism, project, 10, 1.0, model=factory())
+        reference = np.interp(coarse["t"], fine["t"], fine["pO2"])
+        deviations[label] = (
+            float(np.max(np.abs(coarse["pO2"] - reference))),
+            float(coarse["pO2"].max()),
+            _zigzags(coarse["pO2"]),
+        )
+    # No bound on pO2 itself: project 519 aerates with pure oxygen added, its
+    # equilibrium is 124.7 % (CLAUDE.md).
+    deviation, _, zigzags = deviations["fixed"]
+    assert deviation < 15.0 and zigzags <= 1, deviations
+    assert deviations["matlab"][0] > 50.0, f"the old coupling diverges: {deviations}"
+
+
+def test_oxygen_limitation_no_longer_chatters():
+    """E. coli with the slowest stirrer runs into oxygen limitation.
+
+    There OUR's sensitivity to cOL (OURmax/kO) is large enough that MATLAB's
+    one-step-late uptake jumps from step to step at 5 s.
+    """
+    results = {}
+    for label, factory in (("fixed", lambda: None), ("matlab", _matlab_oxygen("escherichia_coli"))):
+        run = _open_loop("escherichia_coli", 716, 5, 3.0, model=factory(), NStw=450.0)
+        results[label] = (_zigzags(run["OUR"]), _zigzags(run["pO2"]))
+    assert results["fixed"] == (0, 0), results
+    assert results["matlab"][0] > 50, f"the old coupling chatters: {results}"

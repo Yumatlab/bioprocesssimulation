@@ -1,4 +1,4 @@
-"""The E. coli model with MATLAB's arithmetic put back where 3.1.0 fixed it.
+"""The E. coli model with MATLAB's arithmetic put back where 3.1.0 and 3.2.0 fixed it.
 
 The reference tests compare this model with a run of the MATLAB original.
 They verify the *translation*, and the translation reproduces MATLAB's errors
@@ -11,7 +11,8 @@ model, so a translation error anywhere else still shows at the old
 tolerances, and `tools/verification_record.py` measures the record of 3.0.1
 from this class to the digit.
 
-Each override names its entry in FEHLER.md. A fix that leaves the reference
+Each override names its entry in FEHLER.md (F-37 is fixed in 3.2.0, the
+others in 3.1.0). A fix that leaves the reference
 run unchanged (F-04, F-05, F-07, F-08, F-10) needs none.
 
 Not registered: `get_organism("escherichia_coli")` stays the shipped model.
@@ -45,3 +46,7 @@ class MatlabEscherichiaColi(EscherichiaColi):
         p, v, a = state.p, state.v, state.a
         v.QCO2max[i] = v.QO2max[prev] * p.MCO2 / p.MO2
         v.OTRmax[i] = v.kLa[prev] * a.cOLmax
+
+    def _oxygen_exchange(self, state: SimulationState, prev: int):
+        """F-37: the oxygen balance gets OTR and OUR of the step before, as constants."""
+        return None

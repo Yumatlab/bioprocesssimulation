@@ -187,7 +187,8 @@ Verstehen, was P, I und D bewirken.
   das ist gut so. Es heißt aber: Ein neuer pO2-Regler ändert auch Temperatur
   und pH ein wenig. Das Werkzeug zeigt den gewählten Kreis, nicht alle.
 - **Anti-Windup** verändert das Verhalten stark (Pichia: pO2 108,7 % gegen
-  78,3 %). Der Schalter des Kreises gehört neben die Schieber.
+  78,3 %; seit 3.2.0 beide 78,2 % — der Unterschied kam von F-37). Der
+  Schalter des Kreises gehört neben die Schieber.
 - **Wohin übernommen wird:** in das Projekt (`p`, wird mit dem Projekt
   gespeichert). Optional, getrennt und mit Rückfrage: als Vorgabe ins Modell,
   damit neue Projekte die Werte bekommen. Bestehende Projekte behalten ihre
@@ -358,6 +359,9 @@ Pichia 0,62.
   stehen nur in der Modellvorgabe. Mit 716 sitzt die Gasmischung zu 97 % am
   Anschlag — deshalb gibt es dort keinen Arbeitspunkt für einen Sprung.
 - **Pichias Rührer-D-Anteil macht den Kreis zum Zweipunktregler.**
+  (**Widerlegt durch die Behebung von F-37:** die Messung schwang numerisch,
+  und darauf antwortete der D-Anteil. Seit 3.2.0 steht der Rührer bei
+  Sollwert 20 % am Minimum, pO2 78 %; siehe Nachmessung unten.)
   `KD_agi` = 0,015 (KD/Δt ≈ 27) auf einer bei kLa·Δt = 0,34 schwingenden
   Messung: Rührer 42 % am Maximum, 58 % am Minimum, pO2 im Mittel 81 % bei
   Sollwert 20. Mit `KD_agi` = 0: Rührer am Minimum, pO2 47 % (wirklich
@@ -386,6 +390,47 @@ erledigt.
   Phase 3 kennt **zwei Modellformen** (FOPDT und Integrator mit Verzögerung)
   und je eine SIMC-Regel, und die Totzeit der Regel ist **L gemessen beim
   Projekt-Δt + Δt/2**.
+
+#### Nachmessung nach F-37 (01.12.2026, Version 3.2.0)
+
+Dieselben Befehle, mit OTR und OUR in der ODE. Was sich gegenüber oben
+ändert:
+
+| Kreis | Modell | K | T | L bei 2 / 5 / 10 s | R² (2 / 5 / 10 s) | −/+ Sprung |
+|---|---|---|---|---|---|---|
+| E. coli pO2 Rührer | FOPDT | 1,30 | 18 s | 9 / 14 / 26 s | 0,997 / 0,997 / 0,999 | 1,00 |
+| E. coli pO2 Begasung | FOPDT | 0,54 | 17 s | 9 / 13 / 18 s | 0,995 / 0,996 / 0,993 | 0,94–1,08 |
+| E. coli pO2 Gasmischung | FOPDT | 23 | 1–8 s | 6 / 10 / 10 s | 0,62 / 0,97 / 1,00 | 0,89 |
+| E. coli pO2 Feed | FOPDT | −3,7 | 126 s | 43 / 48 / 55 s | 0,99 | 1,55 |
+| E. coli Feed R1 | **Integrator** | k' = 0,23 h⁻¹ | — | 0 / 2 / 7 s | 1,000 | 1,00 |
+| E. coli Temperatur | FOPDT | 0,024 /K | 270–390 s | 114 / 92 / 77 s | 0,81 / 0,95 / 0,98 | 0,99 |
+| Pichia pO2 Rührer | FOPDT | 1,92 | 40 s | 11 / 17 / 27 s | 0,999 | 1,53 |
+
+Pichia Feed R2, Pichia Temperatur, Füllgewicht und pH unverändert. Die
+Kennwerte hängen jetzt kaum noch von Δt ab — was bei Δt wächst, ist die
+Totzeit, und die misst der Sprungversuch beim Projekt-Δt. Die Gasmischung ist
+jetzt identifizierbar. Feed R1 ist bei diesem Arbeitspunkt ein reiner
+Integrator.
+
+Ausgangslage, pO2-RMS mit den Modellverstärkungen von E. coli:
+
+| | 2 s | 5 s | 10 s |
+|---|---|---|---|
+| Rührer | 0,25 | 0,25 | 0,43 |
+| Begasung | 0,09 | 1,08 | 8,38 |
+| Gasmischung | 0,13 | 1,33 | 7,69 |
+| pO2-Feed (716) | 1,21 | 1,32 | 10,8 |
+
+Bei 10 s bleibt Abstimmungsarbeit für Begasung, Gasmischung und pO2-Feed —
+genau die Aufgabe des Werkzeugs, jetzt ohne numerische Grenze darunter.
+Projekt 716 selbst: Rührer 4,84 / 6,52 / 9,55, Gasmischung zu 94–99 % am
+Anschlag (alte Verstärkungen). Pichia Rührer bei Sollwert 20 %: 100 % am
+Minimum bei jedem Δt, pO2 ≈ 80 % — versorgungsbegrenzt, wie K3 sagt, und
+nicht mehr springend. Temperatur und pH bei Pichia unverändert (RMS 1,5 K bzw.
+0,62).
+
+Damit entfällt der zweite Hinweis aus „Folgen für den Plan" (numerisch
+instabil bei kLa·Δt > 1); der Hinweis „am Anschlag" bleibt.
 
 ### Phase 1 — Vorausrechnung, ohne Oberfläche (1 Sitzung)
 

@@ -9,6 +9,8 @@ The controller signals that MATLAB indexes (app.a.ce_agi(idx) and friends) are
 declared as series here, the rest as scalars.
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from ..core.state import SimulationState
@@ -380,6 +382,82 @@ def anti_windup(p, a, flag: str) -> bool:
 def clamp(value: float, low: float, high: float) -> float:
     """The 'if y < a; y = a; elseif y > b; y = b; end' that repeats everywhere."""
     return low if value < low else high if value > high else value
+
+
+@dataclass(frozen=True)
+class OxygenExchange:
+    """Oxygen transfer and uptake as functions of the dissolved oxygen (F-37).
+
+    MATLAB hands the balance of dissolved oxygen two constants: OTR and OUR of
+    the step before, each computed from cOL further back still (OTR from
+    xOL[prev], which is cOL two steps back). The transfer is then an explicit
+    term with a delay of two steps — it oscillates from kLa·Δt ≈ 0.25 and
+    diverges from ≈ 1, in open loop, without any controller. Measured: E. coli
+    at kLa 401 1/h is smooth at Δt = 2 s, rings at 5 s and diverges at 10 s,
+    and near oxygen limitation OUR (sensitivity OURmax/kO) jumps between 0.03
+    and 1.1 g/(l·h) already at 2 s.
+
+    Here the solver evaluates both at the cOL (and cX) it is integrating. Every
+    other input is the value MATLAB's OTR[i] and OUR[i] are made of — the
+    transfer capacity, inlet gas and RQ of the step before, the substrate
+    limit of this step — so only the coupling to the state changes, not when
+    an actuator acts. At the cOL MATLAB used, `otr` and `our` give MATLAB's
+    numbers exactly (test).
+    """
+
+    OTRmax: float
+    StO: float
+    xOGin: float
+    RQ: float
+    cOLmax: float
+    qXpXSgr: float  # growth the substrates allow [1/h]
+    qOpXmax: float
+    qOpXm: float
+    yXpOgr: float
+    kO: float
+    inoculated: bool
+
+    def otr(self, cOL: float) -> float:
+        """Oxygen transfer rate [g/(l·h)], clamped at zero as MATLAB does (F-34)."""
+        xOL = cOL / self.cOLmax
+        base = 1 + self.StO - (1 - self.RQ) * self.StO * xOL
+        root = base**2 - 4 * (1 - self.RQ) * self.StO * (self.xOGin - xOL)
+        value = self.OTRmax * (self.xOGin - xOL) * 2 / (base + np.sqrt(max(root, 0.0)))
+        return max(float(value), 0.0)
+
+    def our(self, cOL: float, cX: float) -> float:
+        """Oxygen uptake rate [g/(l·h)]: growth limited by substrate or oxygen."""
+        if not self.inoculated:
+            return 0.0
+        oxygen = (
+            0.0 if cOL <= 0 else self.yXpOgr * (self.qOpXmax - self.qOpXm) * cOL / (self.kO + cOL)
+        )
+        return (min(self.qXpXSgr, oxygen) / self.yXpOgr + self.qOpXm) * cX
+
+    def net(self, cOL: float, cX: float) -> float:
+        return self.otr(cOL) - self.our(cOL, cX)
+
+
+def oxygen_exchange(state: SimulationState, prev: int) -> OxygenExchange:
+    """The exchange of this step, from what `_growth` has just computed.
+
+    `_growth` leaves `a.StO` and `a.qXpXSgr` behind for it; both models compute
+    them the same way.
+    """
+    p, v, a = state.p, state.v, state.a
+    return OxygenExchange(
+        OTRmax=float(v.OTRmax[prev]),
+        StO=float(a.StO),
+        xOGin=float(v.xOGin[prev]),
+        RQ=float(v.RQ[prev]),
+        cOLmax=float(a.cOLmax),
+        qXpXSgr=float(a.qXpXSgr),
+        qOpXmax=float(a.qOpXmax),
+        qOpXm=float(p.qOpXm),
+        yXpOgr=float(p.yXpOgr),
+        kO=float(p.kO),
+        inoculated=p.f_Inoc == 1,
+    )
 
 
 def pt1_filter(error: float, previous: float, dt: float, T: float = 0.001) -> float:

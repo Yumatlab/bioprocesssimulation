@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..shared import OxygenExchange
+
 # Volume state vector, in MATLAB's order.
 VOLUME_STATES = ("VL", "VR1", "VT2", "VT1")
 
@@ -111,18 +113,23 @@ class LuttmannTerms:
     QdotM: float
     QdotSt: float
     CL: float
+    # F-37: with it, OTR and OUR follow the dissolved oxygen the solver is at;
+    # None is MATLAB's arithmetic — the two constants above, from the step
+    # before.
+    oxygen: OxygenExchange | None = None
 
 
 def ode_luttmann(t: float, y: np.ndarray, c: LuttmannTerms) -> np.ndarray:
     """The eighteen concentration, gas, foam and temperature balances."""
     dy = np.empty(18)
+    exchange = c.OTR - c.OUR if c.oxygen is None else c.oxygen.net(y[4], y[0])
 
     dy[0] = (c.qXpX - c.Din) * y[0]  # cell concentration
     dy[1] = c.DR1 * c.cS1R1 - c.Din * y[1] - c.qS1pX * y[0]  # glucose
     dy[2] = c.DR1 * c.cS2R1 - c.Din * y[2] - c.qS2pX * y[0]  # glycerol
     dy[3] = c.DR1 * c.cP1R1 - c.Din * y[3] + c.qP1pX * y[0]  # product
     dy[4] = (  # dissolved O2
-        c.DR1 * c.cOR1 + c.DT1 * c.cOT1 + c.DT2 * c.cOT2 - c.Din * y[4] + c.OTR - c.OUR
+        c.DR1 * c.cOR1 + c.DT1 * c.cOT1 + c.DT2 * c.cOT2 - c.Din * y[4] + exchange
     )
     dy[5] = ((y[4] / c.cOL100) * 100 - y[5]) / c.TMpO2  # pO2 reading
     dy[6] = -c.Din * y[6]  # buffer acid [mol/(l*h)]

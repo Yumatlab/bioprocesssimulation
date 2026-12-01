@@ -376,6 +376,49 @@ F-02: the MATLAB run recorded the measurements frozen; the model now lets
 them follow the process, so the difference is the size of the process's own
 change.
 
+## Since version 3.2.0
+
+F-37 puts oxygen transfer and uptake inside the oxygen balance (see
+`changes_from_matlab.md`, section 1.23). It changes the reference run in the
+oxygen loop first and from there everywhere. `MatlabEscherichiaColi` overrides
+`_oxygen_exchange` as well and still gives the record of 3.0.1 to the digit
+(measured with `python tools/verification_record.py translation`, identical
+to the output before the fix), so the reference tests keep their tolerances.
+
+**The shipped model against MATLAB**, measured with
+`python tools/verification_record.py` on 01.12.2026 (unchanged quantities
+left out — `VL`, `QO2max`, `FT2`, the measurements other than `thetaLm` and
+`pO2m`, and the identical `pG`, `FnG`, `FT1`):
+
+| Quantity | 3.1.0 (rel., 0–903) | 3.2.0 (rel., 0–903) | 3.2.0 (abs., 0–903) | 3.2.0 (rel., 0–12) |
+|---|---:|---:|---:|---:|
+| `cXL` | 5.6e-05 | 7.1e-05 | 2.3e-04 | 4.0e-06 |
+| `cS1L` | 3.7e-05 | 4.6e-05 | 4.3e-04 | 2.3e-06 |
+| `cS3L` | 9.8e-03 | 5.8e-02 | 3.2e-05 | 5.8e-02 |
+| `pHL` | 1.5e-03 | 1.5e-03 | 9.9e-03 | 2.4e-04 |
+| `thetaL` | 1.4e-05 | 9.2e-05 | 2.9e-03 | 4.5e-05 |
+| `thetaLm` | 1.8e-03 | 1.8e-03 | 5.7e-02 | 1.8e-04 |
+| `pO2m` | 9.1e-01 | 9.1e-01 | 9.1e+01 | 5.3e-02 |
+| `pO2` | 2.2e-02 | 4.4e-02 | 4.0e+00 | 4.4e-02 |
+| `cOL` | 3.0e-02 | 7.0e-02 | 8.2e-04 | 7.0e-02 |
+| `OUR` | 3.1e-03 | 9.9e-03 | 9.8e-01 | 3.9e-03 |
+| `OTR` | 1.8e-01 | 7.8e+00 | 2.5e-01 | 7.8e+00 |
+| `kLa` | 7.4e-02 | 2.6e-01 | 3.2e+01 | 1.1e-11 |
+| `NSt` | 5.1e-02 | 1.8e-01 | 1.0e+02 | 0 |
+| `xOG` | 8.4e-03 | 1.5e-02 | 3.1e-03 | 1.5e-02 |
+| `RQ` | 5.0e-03 | 2.1e+01 | 5.7e-03 | 0 |
+| `CTR` | 5.9e-02 | 1.3e+01 | 2.3e-02 | 4.2e-02 |
+| `FR1` | 1.5e-05 | 2.9e-05 | 1.2e-06 | 0 |
+
+The difference starts in the first steps: MATLAB's OTR of a step is computed
+from the dissolved oxygen of two steps before, the new one from the state the
+solver is in, so in the first twelve steps they part by up to 0.25 g/(l·h)
+where MATLAB's is still close to zero — hence the large relative value of
+`OTR` (and of `RQ` and `CTR`, which pass through zero; their absolute
+deviation stays at 5.7·10⁻³ and 2.3·10⁻²). From pO2 the agitation controller
+turns the stirrer differently (`NSt` up to 100 rpm apart at single steps),
+and from there the rest. The biomass stays within 7.1·10⁻⁵.
+
 ## Pichia pastoris
 
 Not verified, and that stays so for the time being.

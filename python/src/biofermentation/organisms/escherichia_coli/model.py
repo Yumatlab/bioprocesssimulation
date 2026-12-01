@@ -31,6 +31,7 @@ from ..shared import (
     init_controller_states,
     init_physical_constants,
     integrate,
+    oxygen_exchange,
     pt1_filter,
     sensor_lag,
 )
@@ -208,6 +209,7 @@ class EscherichiaColi(OrganismModel):
             QdotM=QdotM,
             QdotSt=QdotSt,
             CL=CL,
+            oxygen=self._oxygen_exchange(state, prev),
         )
 
         y0 = np.array(
@@ -248,6 +250,12 @@ class EscherichiaColi(OrganismModel):
         v.cP1L[i] = y[3]
         v.cOL[i] = y[4]
         v.pO2[i] = y[5]
+        if terms.oxygen is not None:
+            # F-37: the rates at the end of the step, from the state the
+            # solver arrived at — what every reader of OTR[prev] and OUR[prev]
+            # in the next step gets.
+            v.OTR[i] = terms.oxygen.otr(v.cOL[i])
+            v.OUR[i] = terms.oxygen.our(v.cOL[i], v.cXL[i])
         v.CB1Ltot[i] = y[6]
         v.CB2Ltot[i] = y[7]
         v.CAcLtot[i] = y[8]
@@ -868,6 +876,19 @@ class EscherichiaColi(OrganismModel):
         v.QCO2max[i] = v.QO2max[i] * p.MCO2 / p.MO2
         v.OTRmax[i] = v.kLa[i] * a.cOLmax
 
+    def _oxygen_exchange(self, state: SimulationState, prev: int):
+        """F-37 (FEHLER.md), fixed in 3.2.0: OTR and OUR inside the ODE.
+
+        MATLAB passes the oxygen balance the OTR and OUR of the step before,
+        computed from cOL further back still, which makes the transfer an
+        explicit term with a two-step delay: unstable in open loop from
+        kLa·Δt ≈ 1 (Δt ≈ 6 s at the kLa these runs reach). The solver now
+        evaluates both at the cOL it is integrating; everything else they are
+        made of is what MATLAB used. A method of its own so that
+        tests/matlab_arithmetic.py can put the constants back.
+        """
+        return oxygen_exchange(state, prev)
+
     def _growth(self, state: SimulationState, prev: int, i: int, CHL: float):
         """Growth influences, oxygen and CO2 transfer, uptake rates."""
         p, v, a = state.p, state.v, state.a
@@ -928,6 +949,7 @@ class EscherichiaColi(OrganismModel):
 
         self._transfer_capacities(state, prev, i)
         StO = v.OTRmax[prev] / v.QO2max[prev] if v.QO2max[prev] > 0 else 1e20
+        a.StO = StO  # for the oxygen exchange of this step (F-37)
 
         v.xOL[i] = v.cOL[prev] / a.cOLmax
 
@@ -1001,6 +1023,7 @@ class EscherichiaColi(OrganismModel):
         )
 
         qXpXSgr = p.yXpS1gr * qS1pXopt + p.yXpS2gr * qS2pXopt
+        a.qXpXSgr = qXpXSgr  # for the oxygen exchange of this step (F-37)
         qXpXOgr = (
             0.0
             if v.cOL[prev] <= 0

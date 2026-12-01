@@ -15,6 +15,7 @@ data. Those are in section 6, briefly, and in the manual.
 | **3.0.0** | The translation. Line by line, verified against MATLAB for *E. coli* (see `verification_escherichia_coli.md`), with the corrections of sections 1–4 that are marked 3.0.0. |
 | **3.0.1** | The same verified translation, plus the changes marked 3.0.1. **The last version in which the *E. coli* model reproduces MATLAB's arithmetic exactly**, including MATLAB's own errors. The verification record of this version is in `verification_escherichia_coli.md`, section "Record for version 3.0.1". |
 | **3.1.0** | Fixes errors inherited from MATLAB (list: `FEHLER.md`). From here on, the *E. coli* comparison with MATLAB may differ where an error was fixed — on purpose, and each such fix is added below with its effect. |
+| **3.2.0** | Continues with the errors found while preparing the controller tuning tool (`Projektplan_Regleroptimierung.md`, phase 0): F-37, the oxygen balance. |
 
 How to read the entries: **MATLAB** is what the original does, **Now** what
 the Python version does, **Why** the reason, **Effect** what it changes, and
@@ -87,7 +88,10 @@ stops while the output is at a limit and the error pushes further out. For
 time; students should be able to see and switch it.
 **Effect (measured):** off — identical to MATLAB. *Pichia*, project 519,
 stirrer mode: pO2 ends at 108.7 % with the original clamp and at 78.3 % with
-the switch on. *E. coli*, project 716: pO2 29.8 → 32.1 %.
+the switch on. *E. coli*, project 716: pO2 29.8 → 32.1 %. (Since 3.2.0 the
+*Pichia* runs both end at 78.2 %: the difference came from the ringing oxygen
+balance of F-37, whose dips the derivative answered — section 1.23. The
+switch still replaces the clamp, see `tests/test_organisms.py`.)
 
 ### 1.4 *Pichia*: feed gains of reservoir 2 had the wrong sign — 3.0.0 / 3.0.1
 
@@ -478,6 +482,65 @@ do not read the setpoint.
 
 ---
 
+### 1.23 Oxygen transfer and uptake follow the dissolved oxygen — 3.2.0 (F-37)
+
+**MATLAB:** the balance of dissolved oxygen gets two constants for the step:
+the OTR and the OUR of the step before. Both are computed from the dissolved
+oxygen further back still — OTR from `xOL(idx-1)`, which is `cOL` two steps
+back, OUR from `cOL(idx-1)`. The transfer is thereby an explicit term with a
+delay of two steps.
+**Now:** the solver evaluates both at the `cOL` (and cell concentration) it
+is integrating (`OxygenExchange` in `organisms/shared.py`). Everything else
+they are made of stays what MATLAB used: the transfer capacity, the inlet gas
+and the RQ of the step before, the substrate limit of this step. Fed the
+concentrations MATLAB read, the new functions return MATLAB's OTR and OUR
+(test, every step of 300, both organisms). The stored OTR and OUR are the
+rates at the end of the step.
+**Why:** an explicit, delayed transfer term rings from kLa·Δt ≈ 0.25 and
+diverges from kLa·Δt ≈ 1 — in open loop, without any controller. The runs of
+this application reach kLa 543 h⁻¹ (*E. coli*) and 615 h⁻¹ (*Pichia*), so
+the oxygen balance diverged from Δt ≈ 6 s, and the step width can be set up
+to 3600 s. Near oxygen limitation the uptake reacts to `cOL` with OURmax/kO,
+which made it jump from step to step even at 2 s. Found while measuring the
+loops for the tuning tool; it explains the open point "large step widths" of
+`FEHLER.md` (pO2 at 154/209 % for Δt = 30/60 s).
+**Effect (measured):** stirrer at a fixed speed, no controller, 3 h; largest
+deviation of pO2 from a run at Δt = 0.5 s, in percentage points:
+
+| Run | Δt | MATLAB coupling | now |
+|---|---|---:|---:|
+| *E. coli* 716, 1500 rpm | 2 s | 12.1 | 1.8 |
+| | 10 s | 178 (pO2 up to 245 %) | 9.9 |
+| | 30 s | 740 (pO2 up to 801 %) | 24 |
+| *E. coli* 716, 450 rpm (oxygen limited) | 5 s | 13.4, OUR turns round in 212 steps | 2.6, in none |
+| *Pichia* 519, 1500 rpm | 10 s | 186 | 3.8 |
+| | 30 s | 825 | 10 |
+
+With the controllers closed, the pO2 gains of the *E. coli* model (those
+`tools/tune_po2.py` found at 2 s), RMS against the setpoint over two hours:
+
+| Loop | 2 s | 5 s | 10 s |
+|---|---|---|---|
+| agitation, before → now | 0.25 → 0.25 | 9.42 → 0.25 | 13.6 → 0.43 |
+| aeration | 0.09 → 0.09 | 10.7 → 1.08 | 17.9 → 8.38 |
+| gas mixing | 0.22 → 0.13 | 9.90 → 1.33 | 16.1 → 7.69 |
+
+*Pichia* 519 with agitation control at the shipped setpoint of 20 %: before,
+the stirrer spent 41 % of the first hour at its maximum and pO2 ended at
+116 % — the derivative on a ringing measurement kicked it up at every dip.
+Now it rests at its minimum and pO2 ends at 78 %: the culture needs less
+oxygen than the slowest stirrer brings (supply limited, as measured before).
+A run costs 6 to 11 % more time (8 h at 2 s: 6.2 s *E. coli*, 7.4 s
+*Pichia*).
+**Verification:** changes the MATLAB reference run in the oxygen loop and,
+through it, everywhere: over steps 0–903 pO2 now differs by up to 4.0
+percentage points instead of 0.62, `cXL` by 7.1·10⁻⁵ instead of 5.6·10⁻⁵ —
+record in `verification_escherichia_coli.md`, "Since version 3.2.0". The
+reference tests are **not loosened**: `MatlabEscherichiaColi` puts MATLAB's
+constants back through `_oxygen_exchange`, the method this fix lives in, and
+gives the record of 3.0.1 to the digit (measured). The F-34 tests run on both
+sides with MATLAB's oxygen arithmetic, since F-34 is a fix inside it.
+
 ## 2. Changes to what the operator sees (the run is the same)
 
 | Change | Version | MATLAB | Now, and why |
@@ -538,7 +601,7 @@ effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
 F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20), F-11
 (section 1.21), F-16 (section 1.22); F-09, F-13, F-14 and F-15 are in section
-3, since they change the database and no run. Each one that is fixed moves into this document with its
+3, since they change the database and no run. In 3.2.0: F-37 (section 1.23). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---
