@@ -28,6 +28,7 @@ from ..db.repair import (
     add_flags,
     correct_liquid_weight_setpoint,
     correct_pichia_feed_gains,
+    correct_pichia_temperature_gains,
     remove_dead_parameters,
 )
 from ..organisms import discover_organisms
@@ -88,13 +89,16 @@ def _ensure_switch_parameters(db_path) -> list[str]:
 def _correct_known_errors(db_path) -> dict:
     """Correct inherited errors in an older database (FEHLER.md).
 
-    Two: the inverted feed gains of Pichia's reservoir 2, copied from the pO2
-    feed controller in the MATLAB database (F-01), and the liquid weight
-    setpoint of 14 kg in vessels of 11 l (F-16). The shipped template is
-    corrected; a user's database is a copy taken before that, and every new
-    project made from it got the old values again. Defaults, models and
-    projects without a recording are corrected; a project with stored series
-    keeps its own (see correct_pichia_feed_gains).
+    Three: the inverted feed gains of Pichia's reservoir 2, copied from the
+    pO2 feed controller in the MATLAB database (F-01), the liquid weight
+    setpoint of 14 kg in vessels of 11 l (F-16), and the gains of Pichia's
+    temperature master, with an integral time of 80 h (F-38). The shipped
+    template is corrected; a user's database is a copy taken before that, and
+    every new project made from it got the old values again. For the first
+    two, defaults, models and projects without a recording are corrected and
+    a project with stored series keeps its own (see
+    correct_pichia_feed_gains); the temperature gains change in defaults and
+    models only.
 
     One copy is written first, but only when there is something to change —
     this replaces values in existing projects. Like the other start-up
@@ -103,14 +107,24 @@ def _correct_known_errors(db_path) -> dict:
     try:
         gains = correct_pichia_feed_gains(db_path)
         weight = correct_liquid_weight_setpoint(db_path)
-        if not gains["changed"] and not any(weight["tables"].values()):
-            return gains | {"liquid_weight_projects": []}
+        temperature = correct_pichia_temperature_gains(db_path)
+        if (
+            not gains["changed"]
+            and not any(weight["tables"].values())
+            and not temperature["changed"]
+        ):
+            return gains | {"liquid_weight_projects": [], "temperature_gains": {}}
         backup_database(db_path, ".pre-correction.db")
         if gains["changed"]:
             gains = correct_pichia_feed_gains(db_path, dry_run=False)
         if any(weight["tables"].values()):
             weight = correct_liquid_weight_setpoint(db_path, dry_run=False)
-        return gains | {"liquid_weight_projects": weight["projects"]}
+        if temperature["changed"]:
+            temperature = correct_pichia_temperature_gains(db_path, dry_run=False)
+        return gains | {
+            "liquid_weight_projects": weight["projects"],
+            "temperature_gains": temperature["changed"],
+        }
     except Exception:
         return {
             "changed": {},
@@ -118,6 +132,7 @@ def _correct_known_errors(db_path) -> dict:
             "kept": [],
             "rows": 0,
             "liquid_weight_projects": [],
+            "temperature_gains": {},
         }
 
 

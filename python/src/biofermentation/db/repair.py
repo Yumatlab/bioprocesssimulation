@@ -434,6 +434,53 @@ def correct_pichia_feed_gains(
     (rows per table that stand at the shipped value), `projects` corrected
     and `kept`.
     """
+    return _correct_pichia_gains(db_path, PICHIA_FEED_GAINS, dry_run=dry_run, projects=projects)
+
+
+#: F-38 in FEHLER.md: the master of Pichia's temperature cascade, as shipped
+#: and as measured. `KI_temp1` = 0.1 1/h with `KP_temp1` = 8 is an integral
+#: time of 80 h: the master cannot close the gap between the jacket's working
+#: point `thetaDJ_WP` = 32 °C and the setpoint of 30 °C, and the broth stays
+#: at 31.5 °C. E. coli runs at 32 °C, where the gap is zero, and keeps its
+#: values (decided by the user, 01.12.2026).
+#:
+#: The replacements come from the tuning tool (`control/identification.py`):
+#: SIMC on the step response at Δt = 10 s with τc = 4θ, rounded. Measured
+#: (project 519 and the late-stage model, Δt = 2, 5 and 10 s): 30.00 °C
+#: instead of 31.5, cooling from 37 °C undershoots by 0.8 K, a 12 K step down
+#: by 0.5 to 0.8 K, a 10 K step up by 0.1 K. τc = θ, the window's first
+#: proposal, undershoots the 12 K step by 2.5 K: the master then sits at the
+#: cooling stop, and its integrator has no anti-windup.
+PICHIA_TEMPERATURE_GAINS = {
+    "KP_temp1": (8.0, 130.0),
+    "KI_temp1": (0.1, 1000.0),
+}
+
+
+def correct_pichia_temperature_gains(db_path: Path | str, *, dry_run: bool = True) -> dict:
+    """Give Pichia's temperature master gains that hold its setpoint (F-38).
+
+    Built like `correct_pichia_feed_gains`, with one difference decided by
+    the user: **projects keep their values**, recorded or not — only the
+    organism defaults and the models change, so it reaches new projects. A
+    value that no longer stands at the shipped one is left alone.
+    """
+    return _correct_pichia_gains(db_path, PICHIA_TEMPERATURE_GAINS, dry_run=dry_run, projects=False)
+
+
+def _correct_pichia_gains(
+    db_path: Path | str,
+    gains: dict[str, tuple[float, float]],
+    *,
+    dry_run: bool,
+    projects: bool,
+) -> dict:
+    """Replace Pichia gains that still stand at their shipped values.
+
+    `gains` maps a name to (shipped, replacement). Defaults and models
+    always; with `projects`, also every project without a recording. The
+    report is the one `correct_pichia_feed_gains` describes.
+    """
     report = {
         "changed": {},
         "rows": 0,
@@ -459,8 +506,8 @@ def correct_pichia_feed_gains(
             row["name"]: row["parameterID"]
             for row in conn.execute(
                 "SELECT name, parameterID FROM parameterTab WHERE name IN "
-                f"({', '.join('?' * len(PICHIA_FEED_GAINS))})",
-                tuple(PICHIA_FEED_GAINS),
+                f"({', '.join('?' * len(gains))})",
+                tuple(gains),
             )
         }
         pichia_projects = []
@@ -488,7 +535,7 @@ def correct_pichia_feed_gains(
                 )
             ]
 
-        for name, (shipped, measured) in PICHIA_FEED_GAINS.items():
+        for name, (shipped, measured) in gains.items():
             if name not in ids:
                 continue
             parameter = ids[name]

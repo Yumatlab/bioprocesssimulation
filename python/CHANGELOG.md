@@ -39,6 +39,14 @@ Errors found while measuring the loops for the controller tuning tool
   *E. coli* verification record of 3.0.1 stays reproducible; the shipped
   model now differs from MATLAB in the oxygen loop (pO2 by up to 4
   percentage points over the compared window). A run takes 6 to 11 % longer.
+- **F-38** *Pichia*'s temperature controller reaches its setpoint. The
+  master of the cascade had an integral time of 80 h, inherited from the
+  MATLAB database, and the broth stayed at 31.5 °C against 30 °C. New
+  *Pichia* projects get `KP_temp1` = 130 and `KI_temp1` = 1000 1/h, found
+  with the tuning tool: 30.00 °C, and setpoint steps of 10 to 12 K within
+  1 K of overshoot. Existing projects keep their gains; *E. coli*, which runs
+  at the jacket's working point, keeps its own. A database from before is
+  corrected at start, with a copy.
 
 ## 3.1.0 — 2026-11-30
 

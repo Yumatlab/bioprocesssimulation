@@ -731,8 +731,12 @@ Kopien und schreibt nie), CHANGELOG 3.2.0 „Added", Bild
 Dazu: Überschwingen und Ausregelzeit zeigt das Fenster nur nach einem
 Sollwertsprung.
 
-**Offen, Entscheidung des Anwenders:** ob die Temperaturverstärkungen in den
-Modellvorgaben angepasst werden (`KI_temp1` = 0,1 1/h in beiden Organismen).
+**Entschieden (Anwender, 01.12.2026):** nur Pichias Vorgaben und Modelle,
+`KP_temp1` = 130, `KI_temp1` = 1000 1/h (τc = 4θ bei Δt = 10 s, gerundet);
+Projekte behalten ihre Werte, E. coli bleibt. Als F-38 in `FEHLER.md`,
+gemessen in `docs/changes_from_matlab.md` 1.24. τc = θ (340 / 4900) hätte
+einen 12-K-Sprung abwärts um 2,5 K unterschwungen — der Master steht dort am
+Kühlanschlag und hat kein Anti-Windup.
 
 ### Phase 7 — optional, später: Optimierung per Suche
 

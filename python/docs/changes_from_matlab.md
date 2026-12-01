@@ -15,7 +15,7 @@ data. Those are in section 6, briefly, and in the manual.
 | **3.0.0** | The translation. Line by line, verified against MATLAB for *E. coli* (see `verification_escherichia_coli.md`), with the corrections of sections 1–4 that are marked 3.0.0. |
 | **3.0.1** | The same verified translation, plus the changes marked 3.0.1. **The last version in which the *E. coli* model reproduces MATLAB's arithmetic exactly**, including MATLAB's own errors. The verification record of this version is in `verification_escherichia_coli.md`, section "Record for version 3.0.1". |
 | **3.1.0** | Fixes errors inherited from MATLAB (list: `FEHLER.md`). From here on, the *E. coli* comparison with MATLAB may differ where an error was fixed — on purpose, and each such fix is added below with its effect. |
-| **3.2.0** | Continues with the errors found while preparing the controller tuning tool (`Projektplan_Regleroptimierung.md`, phase 0): F-37, the oxygen balance. |
+| **3.2.0** | Continues with the errors found while preparing the controller tuning tool (`Projektplan_Regleroptimierung.md`, phase 0): F-37, the oxygen balance; and F-38, *Pichia*'s temperature gains, found with the tool itself. |
 
 How to read the entries: **MATLAB** is what the original does, **Now** what
 the Python version does, **Why** the reason, **Effect** what it changes, and
@@ -541,6 +541,38 @@ constants back through `_oxygen_exchange`, the method this fix lives in, and
 gives the record of 3.0.1 to the digit (measured). The F-34 tests run on both
 sides with MATLAB's oxygen arithmetic, since F-34 is a fix inside it.
 
+---
+
+### 1.24 *Pichia*: a temperature master that reaches its setpoint — 3.2.0 (F-38)
+
+**MATLAB:** the master of the temperature cascade has `KP_temp1` = 8 and
+`KI_temp1` = 0.1 1/h in both organisms — an integral time of 80 h. Its
+output is added to a fixed working point of the jacket, `thetaDJ_WP` =
+32 °C. *E. coli* runs at 32 °C, where nothing has to be integrated; *Pichia*
+runs at 30 °C and stays at 31.5 °C.
+**Now:** *Pichia*'s defaults and models carry `KP_temp1` = 130 and
+`KI_temp1` = 1000 1/h. **Projects keep their values**, recorded or not, and
+*E. coli* keeps 8 / 0.1 (both decided by the user); a model whose value
+somebody changed is left alone. A user's database is corrected at start,
+with a copy (`.pre-correction.db`), like the feed gains of section 1.4.
+**Why:** the tuning tool's step test on *Pichia*'s temperature loop (first
+order, gain 0.023 per K of normalised error, time constant about 470 s, dead
+time about 25 s, fit 1.000) gives KP ≈ 340, KI ≈ 4900 with τc = θ. The
+defaults take τc = 4θ, rounded: with τc = θ the master sits at its cooling
+stop on a large step down, and its integrator has no anti-windup.
+**Effect (measured):** project 519 and the late-stage model, Δt = 2, 5 and
+10 s, two hours (eight for the late stage):
+
+| Scenario | before | now |
+|---|---|---|
+| setpoint 30 °C | ends at 31.5–31.9 °C, RMS 1.5–1.8 K | 30.00 °C, RMS of the second hour ≤ 0.07 K, never more than 0.7 K away |
+| cooling from 37 to 30 °C | does not get below 31.3 °C | 30.00 °C, undershoot 0.8 K |
+| setpoint 18 °C (12 K down) | stays at 29.5–30 °C | 18.00 °C, undershoot 0.5–0.8 K, master at its cooling stop 4–5 % of the time |
+| setpoint 40 °C (10 K up) | reaches 33.1–33.6 °C | 40.00 °C, overshoot 0.1 K |
+
+In normal operation the master never reaches a stop. No shipped project and
+no reference run changes.
+
 ## 2. Changes to what the operator sees (the run is the same)
 
 | Change | Version | MATLAB | Now, and why |
@@ -601,7 +633,7 @@ effect in `FEHLER.md`, section 2. Fixed so far in 3.1.0: F-07 (section 1.10), F-
 F-02 (section 1.15), F-03 (section 1.16), F-34 (section 1.17), F-35 and
 F-36 (section 1.18), F-12 (section 1.19), F-06 (section 1.20), F-11
 (section 1.21), F-16 (section 1.22); F-09, F-13, F-14 and F-15 are in section
-3, since they change the database and no run. In 3.2.0: F-37 (section 1.23). Each one that is fixed moves into this document with its
+3, since they change the database and no run. In 3.2.0: F-37 (section 1.23), F-38 (section 1.24). Each one that is fixed moves into this document with its
 version and its measured effect.
 
 ---

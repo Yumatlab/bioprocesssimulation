@@ -345,8 +345,8 @@ model_parameterID,modelID,parameterID,value,description
 22521,2,115,1.0,Gain of P part of acid pH slave controller
 22522,2,116,-1.0,Gain of P part of base pH slave controller
 22523,2,117,20.0,
-22524,2,118,8.0,Gain of P part of temperature master controller
-22525,2,119,0.1,Gain of I part of temperature master controller
+22524,2,118,130.0,Gain of P part of temperature master controller
+22525,2,119,1000.0,Gain of I part of temperature master controller
 22526,2,120,10.0,Gain of P part of temperature heating slave controller
 22527,2,121,0.01,Gain of P part of temperature heating slave controller
 22528,2,122,20.0,
@@ -622,8 +622,8 @@ model_parameterID,modelID,parameterID,value,description
 23147,5,115,1.0,Gain of P part of acid pH slave controller
 23148,5,116,-1.0,Gain of P part of base pH slave controller
 23149,5,117,20.0,
-23150,5,118,8.0,Gain of P part of temperature master controller
-23151,5,119,0.1,Gain of I part of temperature master controller
+23150,5,118,130.0,Gain of P part of temperature master controller
+23151,5,119,1000.0,Gain of I part of temperature master controller
 23152,5,120,10.0,Gain of P part of temperature heating slave controller
 23153,5,121,0.01,Gain of P part of temperature heating slave controller
 23154,5,122,20.0,

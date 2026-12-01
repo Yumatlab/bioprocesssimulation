@@ -462,7 +462,8 @@ projects is measured in `Projektplan_Regleroptimierung.md` (phase 6): a lot
 where the gains do not fit (Pichia's temperature: 1.53 → 0.11 K RMS; aeration
 at 5 s, gas mixing at 10 s), a starting point where they were searched for
 this very step width, and too much for Pichia's methanol feed with τc left
-empty.
+empty. Since 3.2.0 a new Pichia project starts with temperature gains found
+this way; projects created before keep the old ones.
 
 ---
 

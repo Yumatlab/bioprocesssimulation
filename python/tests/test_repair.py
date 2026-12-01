@@ -679,6 +679,89 @@ def test_an_older_database_gets_a_liquid_weight_setpoint_the_vessel_can_hold(tmp
     assert not any(correct_liquid_weight_setpoint(target)["tables"].values())
 
 
+def _temperature_gains(conn, table: str, column: str) -> dict:
+    """{owner: (KP_temp1, KI_temp1)} for one of the three parameter tables."""
+    rows = conn.execute(
+        f"SELECT t.{column}, p.name, t.value FROM {table} t JOIN parameterTab p "
+        "USING (parameterID) WHERE p.name IN ('KP_temp1', 'KI_temp1')"
+    )
+    found: dict = {}
+    for owner, name, value in rows:
+        found.setdefault(owner, {})[name] = value
+    return {owner: (v["KP_temp1"], v["KI_temp1"]) for owner, v in found.items()}
+
+
+def test_an_older_database_gets_pichia_temperature_gains_that_hold_the_setpoint(tmp_path):
+    """F-38: defaults and models only; every project keeps its gains.
+
+    A model somebody tuned is left alone, E. coli is not touched, and a
+    second start changes nothing.
+    """
+    from biofermentation.db.repair import (
+        PICHIA_TEMPERATURE_GAINS,
+        correct_pichia_temperature_gains,
+    )
+    from biofermentation.gui.app import _correct_known_errors
+
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    with sqlite3.connect(target) as conn:
+        for name, (shipped, _) in PICHIA_TEMPERATURE_GAINS.items():
+            for table in ("default_modelTab", "model_parameterTab"):
+                conn.execute(
+                    f"UPDATE {table} SET value = ? WHERE parameterID ="
+                    " (SELECT parameterID FROM parameterTab WHERE name = ?)",
+                    (shipped, name),
+                )
+        conn.execute(  # model 5 ("Pichia pastoris") tuned by somebody
+            "UPDATE model_parameterTab SET value = 20.0 WHERE modelID = 5 AND parameterID ="
+            " (SELECT parameterID FROM parameterTab WHERE name = 'KP_temp1')"
+        )
+
+    report = _correct_known_errors(target)
+    assert report["temperature_gains"] == PICHIA_TEMPERATURE_GAINS
+    assert target.with_suffix(".pre-correction.db").is_file()
+    with sqlite3.connect(target) as conn:
+        defaults = _temperature_gains(conn, "default_modelTab", "organismID")
+        models = _temperature_gains(conn, "model_parameterTab", "modelID")
+        projects = _temperature_gains(conn, "project_parameterTab", "projectID")
+    assert defaults == {1: (8.0, 0.1), 2: (130.0, 1000.0)}
+    assert models == {1: (8.0, 0.1), 2: (130.0, 1000.0), 5: (20.0, 1000.0)}
+    assert set(projects.values()) == {(8.0, 0.1)}, "projects keep theirs"
+    assert correct_pichia_temperature_gains(target)["changed"] == {}
+
+
+def test_a_new_pichia_project_holds_its_temperature(tmp_path):
+    """F-38: what the corrected defaults are for.
+
+    A project made from the late-stage model holds 30 °C; with the gains it
+    had, the same project ends 1.5 K above (counter-check).
+    """
+    import numpy as np
+
+    from biofermentation.core.runner import build_state, run_steps
+    from biofermentation.db import create_project, load_phases
+    from biofermentation.db.repair import PICHIA_TEMPERATURE_GAINS
+    from biofermentation.organisms import discover_organisms, get_organism
+
+    discover_organisms()
+    target = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, target)
+    p = dict(load_phases(target, create_project(target, "F-38", 2)).p)
+    assert (p["KP_temp1"], p["KI_temp1"]) == (130.0, 1000.0)
+    p |= {"f_Inoc": 1.0, "f_InocStart": 1.0}
+    model = get_organism("pichia_pastoris")
+
+    def end_temperature(gains: dict) -> float:
+        state = build_state(p | gains, model, dt=2 / 3600)
+        run_steps(state, model, 1800)  # one hour
+        return float(np.asarray(state.v.thetaL)[state.idx])
+
+    assert end_temperature({}) == pytest.approx(p["thetaLw"], abs=0.05)
+    shipped = {name: shipped for name, (shipped, _) in PICHIA_TEMPERATURE_GAINS.items()}
+    assert end_temperature(shipped) > p["thetaLw"] + 1.0
+
+
 def test_aaf_is_labelled_as_the_activity_it_is(tmp_path):
     """F-17: "added antifoam [l]" was a dimensionless activity all along.
 

@@ -1277,6 +1277,7 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   Methanol-Feed (Integrator, nichtlinear) — das Fenster unterscheidet
   „unerreichbar" (beide am Anschlag) von „zu stark" (nur die Schieber).
   Pichias pO2 ist nach F-37 auch bei 60 % versorgungsbegrenzt.
+- **Temperaturvorgaben entschieden (01.12.2026):** nur Pichia, als F-38.
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).
@@ -1544,6 +1545,20 @@ Reglerwerkzeugs (`Projektplan_Regleroptimierung.md`).
   „Reglereinstellung", „Pichia bleibt außen vor", `tune_po2.py`,
   `tune_pichia.py`) sind vor 3.2.0 gemessen. Wer sich auf eine davon stützt,
   misst sie neu; nachgemessen ist bisher nur Phase 0 des Reglerwerkzeugs.
+- **F-38** Pichias Temperaturmaster: `KP_temp1`/`KI_temp1` 8 / 0,1 → 130 /
+  1000 (Nachstellzeit 80 h → 0,13 h), gefunden mit dem Reglerwerkzeug (SIMC,
+  τc = 4θ, gerundet). `repair.correct_pichia_temperature_gains` teilt sich
+  mit `correct_pichia_feed_gains` den Körper (`_correct_pichia_gains`), aber
+  **ohne Projekte** — Entscheidung des Anwenders: nur Pichia-Vorgaben und
+  -Modelle, Projekte behalten ihre Werte, auch 519/520 der Vorlage. Läuft
+  beim Start in `_correct_known_errors` mit derselben einen Kopie. E. coli
+  bleibt 8 / 0,1 (fährt 32 °C = `thetaDJ_WP`). τc = θ wurde verworfen: der
+  Master steht bei 12 K abwärts am Kühlanschlag, ohne Anti-Windup, und
+  unterschwingt 2,5 K (4θ: 0,5–0,8 K). Damit gilt die Begründung „der
+  Temperatur-Master erreicht seine Anschläge nie" (Abschnitt „Ein Schalter je
+  Regelkreis") nur noch für E. coli und Normalbetrieb; `f_awtemp` bleibt
+  unverdrahtet, `test_the_temperature_master_stays_away_from_its_stops` misst
+  weiter E. coli.
 
 ### Eine Versionsnummer, drei Stellen, die sie zeigen
 

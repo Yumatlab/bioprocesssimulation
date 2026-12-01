@@ -285,8 +285,8 @@ default_modelparameterID,organismID,parameterID,value,description
 288,2,115,1.0,Gain of P part of acid pH slave controller
 289,2,116,-1.0,Gain of P part of base pH slave controller
 290,2,117,20.0,
-291,2,118,8.0,Gain of P part of temperature master controller
-292,2,119,0.1,Gain of I part of temperature master controller
+291,2,118,130.0,Gain of P part of temperature master controller
+292,2,119,1000.0,Gain of I part of temperature master controller
 293,2,120,10.0,Gain of P part of temperature heating slave controller
 294,2,121,0.01,Gain of P part of temperature heating slave controller
 295,2,122,20.0,
