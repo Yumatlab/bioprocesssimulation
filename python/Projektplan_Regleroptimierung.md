@@ -375,8 +375,17 @@ erledigt.
   dass der pO2-Kreis numerisch instabil ist und kein Verstärkungssatz hilft —
   ein zweiter Hinweis neben „am Anschlag".
 - F-37 zu beheben hieße, OTR und OUR in die rechte Seite der ODE zu nehmen;
-  das ändert den Referenzlauf (Naht + `matlab_arithmetic.py`, wie F-03). Ob
-  vor oder nach dem Werkzeug, entscheidet der Anwender.
+  das ändert den Referenzlauf (Naht + `matlab_arithmetic.py`, wie F-03).
+
+**Entschieden (Anwender, 01.12.2026):**
+
+- **F-37 wird vor Phase 1 behoben** (Version 3.2.0). Danach werden
+  Sprungversuche und Ausgangslage mit `tuning_phase0.py` neu gemessen; die
+  Zahlen oben sind der Stand davor.
+- **D1–D11 bestätigt wie empfohlen**, mit zwei Anpassungen aus Phase 0:
+  Phase 3 kennt **zwei Modellformen** (FOPDT und Integrator mit Verzögerung)
+  und je eine SIMC-Regel, und die Totzeit der Regel ist **L gemessen beim
+  Projekt-Δt + Δt/2**.
 
 ### Phase 1 — Vorausrechnung, ohne Oberfläche (1 Sitzung)
 
