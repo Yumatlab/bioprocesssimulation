@@ -1242,6 +1242,11 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   in 3.2.0"); danach Phase 0 neu gemessen, Ergebnis im Plan.
 - **Projekt 716 trägt die alten pO2-Verstärkungen**, die abgestimmten stehen
   nur im Modell „Escherichia model". Wer an 716 misst, misst die alten.
+- **Phase 1 (Vorausrechnung) steht**, `core/forecast.py`: `fork`,
+  `run_blocks` (die Blockschleife des `SimulationRunner`, nicht `run_steps` —
+  der prüft nach dem Phasenstart keinen Stopp), `forecast`, `metrics`. Mit
+  denselben Verstärkungen bitgleich zum echten Lauf, Phasenwechsel und
+  `speedfactor` eingeschlossen (Test).
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).

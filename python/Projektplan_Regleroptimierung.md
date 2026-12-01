@@ -443,6 +443,29 @@ Tests:
   Stellweg, Anschlagzeit an konstruierten Reihen)
 - `test_a_supply_limited_loop_is_reported` (Pichia 519, pO2: Anschlag > 80 %)
 
+#### Ergebnis Phase 1 (01.12.2026)
+
+`core/forecast.py`, ohne Qt: `fork` (eine `deepcopy` von Zustand und
+Automat), `run_blocks` (die Blockschleife von `SimulationRunner._run_block`
+nachgebaut, mit Stopp-Prüfung nach dem Phasenstart — `run_steps` hat die
+nicht), `forecast(state, model, automaton, hours, watch, gains=, scenario=,
+speedfactor=, band=)` und `metrics`. `Watch` beschreibt einen Kreis
+(Sollwertparameter, Messreihe, Stellgröße normiert mit Anschlägen) — Phase 2
+baut daraus den Katalog. `Metrics.at_a_stop` über `AT_STOP_LIMIT` = 80 %.
+
+- Der Sollwert wird **je Schritt** aufgezeichnet, nicht einmal: eine Phase
+  kann ihn unterwegs ändern.
+- Die Kennzahlen zählen den Startpunkt nicht als Anschlagzeit mit (er ist der
+  Zustand der Kopie, keine Folge der Einstellung); IAE über Trapeze.
+- Toleranzband der Ausregelzeit: Vorgabe 2 % des Sollwertsprungs (ohne Sprung
+  2 % des Sollwerts), einstellbar.
+- Rechenzeit: 1 h voraus kostet bei 2 s etwa 1,0 s, bei 10 s 0,3 s (beide
+  Organismen, mit F-37). Bei der Vorgabe von 30 min und zwei Rechnungen
+  (alt, neu) also rund 1 s je Schieberstellung.
+
+Tests: `tests/test_forecast.py`, 13. Gegenproben: ohne Kopie des Automaten
+fünf rot, ohne `speedfactor` der Prüfstein mit Faktor 3.
+
 ### Phase 2 — Reglerkatalog und Schieberabbildung (½ Sitzung)
 
 Tests:

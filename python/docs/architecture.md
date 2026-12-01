@@ -62,6 +62,14 @@ runtime (`p[f"FR{n}max"]`).
 > snapshot by itself as long as it is a number, a flag, a text or a
 > controller series.
 
+**A copy of all three computes ahead** (since 3.2.0, `core/forecast.py`, for
+the controller tuning tool): `fork` deep-copies the state together with the
+phase automaton, and `run_blocks` computes the copy tick by tick exactly as
+`SimulationRunner` computes the process. With unchanged parameters the copy is
+the real run to the bit (test), and nothing reaches back into the original.
+Anything that keeps run state outside `p`, `v`, `a` and the automaton would
+break that — the organism models keep none.
+
 **The domain notation is kept literally:** `cXL`, `cS1L`, `qXpX`, `NSt`, `kLa`,
 `thetaL`. The `pep8-naming` rules are deliberately switched off for it in
 `pyproject.toml`.
