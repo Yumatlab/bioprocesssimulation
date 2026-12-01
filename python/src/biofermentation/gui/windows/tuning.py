@@ -7,8 +7,10 @@ numbers side by side. "Suggest" runs a step test on a copy and fills the
 sliders with SIMC's proposal, or says why there is none.
 
 The window never writes into the process. Everything it computes runs on
-copies made at the moment of the request; taking a setting over is a
-separate, ordinary parameter change (phase 5).
+copies made at the moment of the request. "Apply" and "Save as model
+default…" only say what was asked for (`apply_requested`,
+`store_requested`); the control window writes, through the same path as
+every other parameter change (phase 5).
 
 The computing happens off the GUI thread. A forecast takes about a second at
 Δt = 2 s; while one runs, a newer request replaces the one waiting, and only
@@ -224,6 +226,8 @@ class TuningWindow(QWidget):
     """The tool. `runner` is the SimulationRunner of the control window."""
 
     closed = Signal()
+    apply_requested = Signal(str, dict)  # loop name, parameter values
+    store_requested = Signal(str, dict)
 
     #: Compute off the GUI thread. The tests turn it off and get every
     #: result before the call returns.
@@ -335,6 +339,23 @@ class TuningWindow(QWidget):
         self.reset_button.clicked.connect(self.reset)
         buttons.addWidget(self.reset_button)
         buttons.addStretch()
+        self.store_button = QPushButton("Save as model default…")
+        self.store_button.setToolTip(
+            "Store the sliders in the model: projects created from now on start with "
+            "them. No existing project changes."
+        )
+        self.store_button.clicked.connect(
+            lambda: self.store_requested.emit(self.loop.name, self.candidate())
+        )
+        buttons.addWidget(self.store_button)
+        self.apply_button = QPushButton("Apply")
+        self.apply_button.setToolTip(
+            "Write the sliders into the running process, as a parameter change in the log"
+        )
+        self.apply_button.clicked.connect(
+            lambda: self.apply_requested.emit(self.loop.name, self.candidate())
+        )
+        buttons.addWidget(self.apply_button)
         left.addLayout(buttons)
         left.addStretch()
 
@@ -440,7 +461,14 @@ class TuningWindow(QWidget):
                 "change nothing in the run.</span>"
             )
         self.state_label.setProperty("acting", acting)
-        for widget in (self.gain_box, self.anti_windup, self.suggest_button, self.tau_box):
+        for widget in (
+            self.gain_box,
+            self.anti_windup,
+            self.suggest_button,
+            self.tau_box,
+            self.apply_button,
+            self.store_button,
+        ):
             widget.setEnabled(acting)
         self.suggest_button.setEnabled(acting and entry.proposal)
         self._scenario_changed()

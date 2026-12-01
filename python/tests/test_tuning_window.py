@@ -261,3 +261,142 @@ def test_the_settings_menu_has_the_tool(control):
     action = next(a for a in control.findChildren(QAction) if a.text() == "Tune controllers…")
     action.trigger()
     assert control.tuning_window is not None
+
+
+# ------------------------------------------------- phase 5: taking it over --
+
+
+def test_applying_is_the_same_as_setting_the_gains_by_hand(qapp, tmp_path, monkeypatch):
+    """Two windows on the same project: one applies the tool's setting, the other
+    sets the same gains through the ordinary path. Both then run alike, to the bit."""
+    monkeypatch.setattr(TuningWindow, "THREADED", False)
+    runs = []
+    for how in ("tool", "by hand"):
+        db = tmp_path / how / "SimulationAppDB.db"
+        db.parent.mkdir()
+        shutil.copy(TEMPLATE_DB, db)
+        discover_organisms()
+        setup = load_phases(db, 716)
+        state, organism = load_project_state(db, 716, dt=2 / 3600)
+        state.p.update({"f_Inoc": 1.0, "f_InocStart": 1.0})
+        runner = SimulationRunner(
+            organism, state, phases=PhaseAutomaton.from_setup(setup), interval_ms=1
+        )
+        control = ControlWindow(setup, runner, db)
+        run_steps(state, organism, 900)
+        values = {"KP_agi": 0.5, "KI_agi": 100.0, "KD_agi": 0.0, "f_awpO2": 1.0}
+        if how == "tool":
+            tool = control.open_tuning("pO2 — agitation")
+            for name, value in values.items():
+                if name.startswith("K"):
+                    row = _row(tool, name)
+                    row.set_value(value)
+            tool.anti_windup.setChecked(True)
+            assert tool.candidate() == values
+            tool.apply_button.click()
+        else:
+            for name, value in values.items():
+                control._set_parameter(name, value)
+        run_steps(state, organism, 900)
+        runs.append(state.trimmed())
+        control.close()
+    tool_run, hand_run = runs
+    for name in tool_run:
+        assert np.array_equal(tool_run[name], hand_run[name], equal_nan=True), name
+
+
+def test_applying_is_logged_as_a_parameter_change(control):
+    from biofermentation.gui.widgets.log_view import OPERATION_EVENT, PARAMETER_EVENT
+
+    tool = control.open_tuning("pO2 — agitation")
+    _row(tool, "KP_agi").set_value(0.25)
+    tool.apply_button.click()
+    assert control.runner.state.p.KP_agi == 0.25
+    entries = control.log_view.entries
+    assert any(
+        e.event_type == PARAMETER_EVENT and "KP_agi" in e.message and "0.25" in e.message
+        for e in entries
+    )
+    assert any(e.event_type == OPERATION_EVENT and "tuning applied" in e.message for e in entries)
+    # Unchanged gains are not written, and so not logged.
+    assert not any("KI_agi" in e.message for e in entries if e.event_type == PARAMETER_EVENT)
+    # The sliders now stand where the process does.
+    assert _row(tool, "KP_agi").value() == 0.25
+
+
+def test_storing_as_model_default_reaches_new_projects_not_old_ones(control, monkeypatch):
+    from biofermentation.db import create_project
+
+    asked = []
+    monkeypatch.setattr(
+        control, "_ask_store_model_default", lambda loop, values: asked.append(values) or True
+    )
+    before = dict(control.runner.state.p)
+    tool = control.open_tuning("pO2 — agitation")
+    _row(tool, "KP_agi").set_value(0.3)
+    tool.store_button.click()
+
+    assert asked and asked[0]["KP_agi"] == pytest.approx(0.3)
+    assert dict(control.runner.state.p) == before, "the running project is untouched"
+    assert load_phases(control.db_path, 716).p["KP_agi"] == before["KP_agi"], "its stored copy too"
+    new = create_project(control.db_path, "After tuning", control.setup.info.modelID)
+    assert load_phases(control.db_path, new).p["KP_agi"] == pytest.approx(0.3)
+
+
+def test_storing_asks_first_and_does_nothing_on_no(control, monkeypatch):
+    from biofermentation.db import create_project
+
+    monkeypatch.setattr(control, "_ask_store_model_default", lambda loop, values: False)
+    tool = control.open_tuning("pO2 — agitation")
+    _row(tool, "KP_agi").set_value(0.3)
+    tool.store_button.click()
+    new = create_project(control.db_path, "Unchanged", control.setup.info.modelID)
+    assert load_phases(control.db_path, new).p["KP_agi"] != pytest.approx(0.3)
+
+
+def test_an_inactive_loop_cannot_be_applied(control):
+    tool = control.open_tuning("pO2 — aeration")
+    assert not tool.apply_button.isEnabled() and not tool.store_button.isEnabled()
+
+
+# ------------------------------------------------------------- the switch --
+
+
+def test_the_tuning_switch_is_on_by_default_and_survives_the_file(tmp_path):
+    from biofermentation.gui.settings import Settings, load_settings, save_settings
+
+    assert Settings().controller_tuning is True
+    path = tmp_path / "settings.yaml"
+    save_settings(Settings(controller_tuning=False), path)
+    settings, problem = load_settings(path)
+    assert problem == "" and settings.controller_tuning is False
+    assert "controller_tuning" in path.read_text(encoding="utf-8")
+
+
+def test_the_settings_dialog_carries_the_tuning_switch(qapp, tmp_path):
+    from biofermentation.gui.dialogs.settings import SettingsDialog
+
+    dialog = SettingsDialog(path=tmp_path / "settings.yaml")
+    assert dialog.tuning_box.isChecked()
+    dialog.tuning_box.setChecked(False)
+    assert dialog.settings().controller_tuning is False
+
+
+def test_switched_off_there_is_no_way_to_the_tool(qapp, tmp_path, monkeypatch):
+    from biofermentation.gui.settings import Settings
+    from biofermentation.gui.windows import control_app
+
+    monkeypatch.setattr(
+        control_app, "load_settings", lambda: (Settings(controller_tuning=False), "")
+    )
+    db = tmp_path / "SimulationAppDB.db"
+    shutil.copy(TEMPLATE_DB, db)
+    discover_organisms()
+    setup = load_phases(db, 716)
+    state, organism = load_project_state(db, 716, dt=2 / 3600)
+    window = ControlWindow(setup, SimulationRunner(organism, state, interval_ms=1), db)
+    assert "Tune controllers…" not in window.actions_by_name
+    assert all(panel.tune_button.isHidden() for panel in window.controller_view.panels)
+    assert window.open_tuning("pO2 — agitation") is None
+    assert window.tuning_window is None
+    window.close()

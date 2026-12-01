@@ -66,6 +66,11 @@ class Settings:
     #: students are to design their process themselves. A course setting, not
     #: a lock: this file can be edited by anybody.
     process_templates: bool = True
+    #: Whether the controller tuning tool is offered (Settings menu and the
+    #: "Tune…" buttons of the Controllers tab; plan
+    #: Projektplan_Regleroptimierung.md, D8). Off for a course in which the
+    #: gains are to be found by hand. A course setting, not a lock.
+    controller_tuning: bool = True
 
     def shows(self, tab: str) -> bool:
         return tab not in self.hidden_tabs
@@ -92,6 +97,7 @@ class Settings:
             "storage_interval": int(self.storage_interval),
             "ask_storage_on_save": bool(self.ask_storage_on_save),
             "process_templates": bool(self.process_templates),
+            "controller_tuning": bool(self.controller_tuning),
         }
 
 
@@ -137,6 +143,7 @@ def load_settings(path: Path | None = None) -> tuple[Settings, str]:
             storage_interval=interval,
             ask_storage_on_save=bool(document.get("ask_storage_on_save", True)),
             process_templates=bool(document.get("process_templates", True)),
+            controller_tuning=bool(document.get("controller_tuning", True)),
         ), ""
     except (ValueError, yaml.YAMLError, OSError) as error:
         return Settings(), f"{path.name}: {error}"
@@ -164,6 +171,8 @@ def save_settings(settings: Settings, path: Path | None = None) -> Path:
         "# process_templates: whether the Process Manager offers saving and\n"
         "#               loading process templates. false for a course in which\n"
         "#               the process is to be designed from scratch.\n"
+        "# controller_tuning: whether the controller tuning tool is offered.\n"
+        "#               false for a course in which the gains are found by hand.\n"
         + yaml.safe_dump(settings.as_document(), sort_keys=True, allow_unicode=True),
         encoding="utf-8",
     )

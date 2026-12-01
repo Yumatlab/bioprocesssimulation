@@ -633,6 +633,10 @@ Offen für Phase 5: „Übernehmen" (über `_set_parameter`), „Als
 Modellvorgabe speichern", Einstellung zum Ausblenden; und die Vorgabe für τc
 bei Integratoren (Feed, Füllgewicht).
 
+**Entschieden (Anwender, 01.12.2026): τc = θ bleibt auch für Integratoren.**
+Das τc-Feld steht neben „Suggest"; wer es sanfter will, stellt es dort —
+im Kurs der sichtbare Zusammenhang zwischen Tempo und Stellaufwand.
+
 ### Phase 5 — Übernehmen und Einstellung (1 Sitzung)
 
 - „Übernehmen" über `_set_parameter`, „Als Modellvorgabe speichern" über
@@ -643,6 +647,29 @@ Tests:
 - `test_applying_is_logged_as_a_parameter_change`
 - `test_storing_as_model_default_reaches_new_projects_not_old_ones`
 - `test_switched_off_there_is_no_way_to_the_tool`
+
+#### Ergebnis Phase 5 (01.12.2026)
+
+- **„Apply"** sendet `apply_requested(loop, werte)`;
+  `ControlWindow.apply_tuning` schreibt jede **geänderte** Verstärkung über
+  `_set_parameter` (Runner-Schutz, Logeintrag „Parameter Value Change"),
+  dazu ein Operation-Eintrag „Controller tuning applied to …", lädt die
+  Panels neu und setzt die Schieber auf den neuen Stand. Test: ein über das
+  Werkzeug übernommener Satz und derselbe von Hand gesetzte ergeben einen
+  bitgleichen Lauf.
+- **„Save as model default…"** sendet `store_requested`;
+  `store_tuning_as_default` fragt (`_ask_store_model_default`, in Tests
+  ersetzt) und schreibt über `save_model_parameters`. Erreicht neue Projekte,
+  weder das laufende noch dessen gespeicherte Kopie (Test). Logeintrag mit
+  den Werten.
+- Beide Schaltflächen nur, wenn der Kreis wirkt.
+- **`Settings.controller_tuning`** (Vorgabe an), im Einstellungsdialog
+  „Controller tuning": aus, gibt es weder den Menüeintrag noch die
+  „Tune…"-Knöpfe, und `open_tuning` öffnet nichts.
+
+Tests: 8 dazu in `tests/test_tuning_window.py` (24). Gegenproben: Übernehmen
+an `_set_parameter` vorbei (Logtest rot), Modellvorgabe zusätzlich ins
+Projekt (Test rot), Knöpfe ohne Einstellung (Test rot).
 
 ### Phase 6 — Einsatz, Messung, Dokumentation (1 Sitzung)
 

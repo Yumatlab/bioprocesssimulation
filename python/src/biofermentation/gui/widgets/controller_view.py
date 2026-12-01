@@ -265,6 +265,11 @@ class ControllerView(QWidget):
             empty = QLabel("This organism does not describe its control loops.")
             layout.addWidget(empty, 0, Qt.AlignmentFlag.AlignTop)
 
+    def set_tuning_offered(self, offered: bool) -> None:
+        """Show or hide the "Tune…" buttons (Settings.controller_tuning)."""
+        for panel in self.panels:
+            panel.tune_button.setVisible(offered)
+
     def refresh(self, state) -> None:
         for panel in self.panels:
             panel.refresh(state)

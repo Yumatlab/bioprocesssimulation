@@ -103,6 +103,20 @@ class SettingsDialog(QDialog):
         )
         layout.addWidget(templates)
 
+        tuning = QGroupBox("Controller tuning")
+        tuning_layout = QVBoxLayout(tuning)
+        self.tuning_box = QCheckBox("Offer the controller tuning tool")
+        self.tuning_box.setChecked(settings.controller_tuning)
+        tuning_layout.addWidget(self.tuning_box)
+        tuning_layout.addWidget(
+            _note(
+                "Unticked, neither the Settings menu nor the Controllers tab leads to "
+                "it: students find their gains by hand. Like the templates, a course "
+                "setting, not a lock."
+            )
+        )
+        layout.addWidget(tuning)
+
         pace = QGroupBox("Refresh")
         pace_layout = QVBoxLayout(pace)
         self.couple_box = QCheckBox("Tie the refresh rate to Δt")
@@ -199,9 +213,7 @@ class SettingsDialog(QDialog):
         """A field that changes nothing belongs greyed out."""
         self.refresh_box.setEnabled(not coupled)
         self.refresh_label.setEnabled(not coupled)
-        self.refresh_box.setToolTip(
-            "Follows Δt — the box above unties them" if coupled else ""
-        )
+        self.refresh_box.setToolTip("Follows Δt — the box above unties them" if coupled else "")
 
     def _describe_storage(self, interval: int) -> None:
         """Say what the number means in points, not in factors.
@@ -238,6 +250,7 @@ class SettingsDialog(QDialog):
             storage_interval=self.storage_box.value(),
             ask_storage_on_save=self.ask_box.isChecked(),
             process_templates=self.templates_box.isChecked(),
+            controller_tuning=self.tuning_box.isChecked(),
         )
 
     def accept(self) -> None:

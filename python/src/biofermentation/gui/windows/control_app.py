@@ -340,7 +340,8 @@ class ControlWindow(QMainWindow):
         self.template_menu.aboutToShow.connect(self._fill_template_menu)
 
         settings = bar.addMenu("Settings")
-        add(settings, "Tune controllers…", lambda: self.open_tuning())
+        if self.settings.controller_tuning:
+            add(settings, "Tune controllers…", lambda: self.open_tuning())
         add(settings, "Reset controller parameters", self.reset_controller_gains)
         add(settings, "Panel layout…", self.edit_panel_layout)
         add(settings, "PCS layout…", self.edit_pcs_layout)
@@ -575,6 +576,7 @@ class ControlWindow(QMainWindow):
             self.setup.info.reservoirs or 1,
         )
         self.controller_view.tune_requested.connect(lambda name: self.open_tuning(name))
+        self.controller_view.set_tuning_offered(self.settings.controller_tuning)
         return self.controller_view
 
     def _build_variable_pool(self) -> QWidget:
@@ -1739,12 +1741,16 @@ class ControlWindow(QMainWindow):
         """
         from .tuning import TuningWindow
 
+        if not self.settings.controller_tuning:
+            return None
         if self.tuning_window is None:
             self.tuning_window = TuningWindow(
                 self.runner, self.runner.organism.metadata.n_reservoirs, loop
             )
             self.tuning_window.setWindowTitle(f"Tune controllers — {self.setup.info.name}")
             self.tuning_window.closed.connect(self._tuning_closed)
+            self.tuning_window.apply_requested.connect(self.apply_tuning)
+            self.tuning_window.store_requested.connect(self.store_tuning_as_default)
             self.note("Controller tuning opened", OPERATION_EVENT)
         elif loop is not None:
             self.tuning_window.set_loop(loop)
@@ -1754,6 +1760,58 @@ class ControlWindow(QMainWindow):
 
     def _tuning_closed(self) -> None:
         self.tuning_window = None
+
+    def apply_tuning(self, loop: str, values: dict) -> list[str]:
+        """Take the tool's setting over: an ordinary parameter change each.
+
+        Through `_set_parameter`, so under the runner's guard and in the log
+        as a parameter change, exactly as if the gains had been typed into the
+        controller dialog. Only what differs is written. Returns the names.
+        """
+        state = self.runner.state
+        changed = [name for name, value in values.items() if state.p.get(name) != value]
+        for name in changed:
+            self._set_parameter(name, float(values[name]))
+        if changed:
+            self.note(f"Controller tuning applied to {loop}", OPERATION_EVENT)
+            self.load_panels()
+        if self.tuning_window is not None:
+            self.tuning_window.reset()
+        return changed
+
+    def store_tuning_as_default(self, loop: str, values: dict) -> bool:
+        """Write the setting into the model, for projects created from now on.
+
+        Asked first: it changes what every new project of this model starts
+        with, and no project that exists — this one included — sees it.
+        """
+        from ...db import save_model_parameters
+
+        if not values or not self._ask_store_model_default(loop, values):
+            return False
+        report = save_model_parameters(self.db_path, self.setup.info.modelID, values)
+        listed = ", ".join(f"{name} = {self._named(name, value)}" for name, value in values.items())
+        self.note(
+            f"Model default changed for {loop}: {listed} — new projects only",
+            OPERATION_EVENT,
+        )
+        if report.get("unknown"):
+            self.note(f"Not in the model, not stored: {', '.join(report['unknown'])}", "Error")
+        return True
+
+    def _ask_store_model_default(self, loop: str, values: dict) -> bool:
+        """The question before writing a model default. Replaced in tests."""
+        listed = "<br>".join(f"{name} = {value:.4g}" for name, value in values.items())
+        answer = QMessageBox.question(
+            self,
+            "Save as model default",
+            f"<p>Store these values for <b>{loop}</b> in the model "
+            f"<b>{self.setup.info.model_name or self.setup.info.modelID}</b>?</p>"
+            f"<p>{listed}</p>"
+            "<p>Projects created from this model from now on start with them. No "
+            "existing project changes — this one neither; use Apply for that.</p>",
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def _table_closed(self, window) -> None:
         if window in self.data_tables:

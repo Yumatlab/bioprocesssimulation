@@ -1264,6 +1264,12 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   gerechnet daneben; `Scheduler` hat einen Wartplatz (neue Anfrage ersetzt
   die wartende). In Tests `TuningWindow.THREADED = False`, dann ist jedes
   Ergebnis da, bevor der Aufruf zurückkehrt.
+- **Phase 5 (Übernehmen) steht.** Das Werkzeug schreibt nie selbst: es
+  sendet `apply_requested`/`store_requested`, das Steuerfenster schreibt —
+  „Apply" über `_set_parameter` (nur Geändertes, geloggt), „Save as model
+  default…" nach Rückfrage über `save_model_parameters` (nur neue Projekte).
+  `Settings.controller_tuning` blendet Menü und „Tune…"-Knöpfe aus. τc = θ
+  bleibt auch für Integratoren (Anwender).
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).
