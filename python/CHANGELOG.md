@@ -9,10 +9,11 @@ translation, the second a step that changes what a run computes.
 
 ---
 
-## 3.2.0 — in progress
+## 3.2.0 — 2026-12-01
 
-Errors found while measuring the loops for the controller tuning tool
-(`Projektplan_Regleroptimierung.md`, phase 0). Each fix is recorded in
+The controller tuning tool, and the errors found while building it
+(`Projektplan_Regleroptimierung.md`): F-37 while measuring the loops in
+phase 0, F-38 with the tool itself. Each fix is recorded in
 `docs/changes_from_matlab.md` with its measured effect.
 
 ### Added

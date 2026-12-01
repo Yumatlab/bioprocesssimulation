@@ -1560,6 +1560,11 @@ Reglerwerkzeugs (`Projektplan_Regleroptimierung.md`).
   unverdrahtet, `test_the_temperature_master_stays_away_from_its_stops` misst
   weiter E. coli.
 
+**3.2.0 abgeschlossen am 01.12.2026** (CHANGELOG datiert). Vor dem Tag
+`v3.2.0`: grüne CI für den Abschluss-Commit **und** ein Bau von Hand
+(`workflow_dispatch`), weil Bau und Release mit den Actions auf Node 24
+noch nie gelaufen sind.
+
 ### Eine Versionsnummer, drei Stellen, die sie zeigen
 
 `biofermentation.__version__` ist die Quelle. `pyproject.toml` hat keine
