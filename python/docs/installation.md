@@ -60,24 +60,30 @@ Compare what comes back with the line in the release. Upper and lower case do
 not matter; every other character does. If they differ, do not open the file —
 either the download broke or it is not the file that was built.
 
-**One step further**, if this repository is public: every build is attested by
-GitHub, which records that this exact file came out of this exact commit in
-this workflow. With the [GitHub CLI](https://cli.github.com/) installed:
+**One step further:** every build is attested by GitHub, which records that
+this exact file came out of this exact commit in this workflow (since version
+3.1.0). With the [GitHub CLI](https://cli.github.com/) installed:
 
 ```bash
 gh attestation verify BiofermentationSimulation-macos.zip --repo Yumatlab/bioprocesssimulation
 ```
 
-That is a stronger statement than a code-signing certificate, and it costs
-nothing. It is not available for a private repository on a free plan — the
-release then carries the checksums alone, and the build step that would have
-produced the attestation is allowed to fail without taking the release with
-it.
+and on Windows, in PowerShell:
 
-> **A private repository has one more consequence:** only people invited to it
-> can download a release at all. To hand the application to a course, either
-> make the repository public or pass the two files on another way — and then
-> the checksums from the release are what somebody compares against.
+```powershell
+gh attestation verify .\BiofermentationSimulation.exe --repo Yumatlab/bioprocesssimulation
+```
+
+That is a stronger statement than a code-signing certificate, and it costs
+nothing. It needs the repository to be public, which it is. Should it become
+private again, attestations stop on a free plan: the release then carries the
+checksums alone, and the build step that would have produced the attestation
+is allowed to fail without taking the release with it.
+
+> **If the repository were private,** only people invited to it could download
+> a release at all. To hand the application to a course, pass the two files on
+> another way then — and the checksums from the release are what somebody
+> compares against.
 
 ### Where the data lives
 

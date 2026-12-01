@@ -18,8 +18,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -80,8 +80,8 @@ jobs:
             artefact: BiofermentationSimulation-macos
             asset: dist/BiofermentationSimulation-macos.zip
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -119,15 +119,16 @@ jobs:
       # Proof that this file was built from this commit, by GitHub, in this
       # workflow — which is a stronger statement than any signature this
       # project could afford. It needs a public repository (or Enterprise
-      # Cloud); on a private one the step fails and must not take the release
-      # with it, so it is allowed to fail and the checksums carry on alone.
+      # Cloud). The repository is public; should it turn private again the
+      # step fails, and it must not take the release with it, so it is
+      # allowed to fail and the checksums carry on alone.
       - name: Attest where this file came from
         id: attest
         continue-on-error: true
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: python/${{ matrix.asset }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artefact }}
           path: python/${{ matrix.asset }}
@@ -140,7 +141,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artefacts
       # download-artifact puts each one in a folder of its own; the release
@@ -171,7 +172,7 @@ jobs:
             echo "downloaded. That comparison is the statement that carries"
             echo "weight here, not the signature."
           } > ../body.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: release/*
           body_path: body.md

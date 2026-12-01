@@ -991,20 +991,30 @@ Release aufgefallen.
 - **Provenance darf scheitern.** `actions/attest-build-provenance` beweist,
   dass genau diese Datei aus genau diesem Commit in diesem Workflow kam —
   stärker als jede Signatur, die dieses Projekt sich leisten kann. Sie
-  braucht ein **öffentliches** Repository (oder Enterprise Cloud), und dieses
-  ist privat: der Schritt steht auf `continue-on-error`, damit er den Release
-  nicht mitnimmt, und wird von allein wirksam, sobald das Repository
-  öffentlich wird.
+  braucht ein **öffentliches** Repository (oder Enterprise Cloud). **Das
+  Repository ist öffentlich** (festgestellt am 30.11.2026, als der Release
+  3.1.0 als erster beide Nachweise bekam, „Source Repository Visibility:
+  public"). Der Schritt bleibt auf `continue-on-error`: wird das Repository
+  wieder privat, scheitert er, und der Release soll dann mit den Prüfsummen
+  allein erscheinen statt gar nicht.
 
-**Ein privates Repository heißt außerdem: niemand außerhalb kann den Release
-herunterladen.** Wer die Anwendung an einen Kurs gibt, macht das Repository
-öffentlich oder reicht die zwei Dateien anders weiter — und dann sind die
-Prüfsummen aus dem Release das, wogegen jemand vergleicht.
+**Öffentlich heißt auch: jeder kann den Release herunterladen**, ohne
+Einladung — der Weg, die Anwendung an einen Kurs zu geben. Wäre es wieder
+privat, kämen nur Eingeladene an die Dateien.
 
 **Bauen vor dem Taggen.** `workflow_dispatch` ist genau dafür da: dieselbe
 Matrix ohne Release. Ein Tag, dessen Build scheitert, ist ein Release, den man
 zurückziehen muss — und weil PyInstaller nicht cross-kompiliert, ist das auch
 der einzige Weg herauszufinden, ob die Windows-Datei überhaupt läuft.
+
+**Actions auf Node 24 (01.12.2026).** GitHub erzwang Node 24 schon und
+warnte bei jedem Lauf. Gehoben auf `checkout@v7`, `setup-python@v7`,
+`upload-artifact@v7`, `download-artifact@v8`, `attest-build-provenance@v4`,
+`action-gh-release@v3`; jede benutzte Eingabe gegen die `action.yml` der neuen
+Version geprüft. Ein Push auf `main` prüft nur den Testjob. Bau und Release
+laufen erst mit `workflow_dispatch` bzw. dem nächsten Tag — **vor dem nächsten
+Tag einmal von Hand bauen lassen**. `download-artifact@v8` bricht bei einer
+Prüfsummenabweichung jetzt ab, statt zu warnen.
 
 ### Offen aus Phase 7
 
