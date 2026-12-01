@@ -41,16 +41,18 @@ AT_STOP_LIMIT = 80.0
 class Watch:
     """What a forecast records of one loop and how it scores it.
 
-    `output` maps the recorded series to the controller's output in its own
-    normalised units — the stirrer as NSt/NStmax, aeration as air plus oxygen
-    overflow — so that `low` and `high` are the stops the controller clamps
-    to. Phase 2 builds one of these per loop of the catalogue.
+    `output` reads the controller's output from the state after a step, in the
+    controller's own normalised units — the stirrer as NSt/NStmax, aeration as
+    air plus oxygen overflow — so that `low` and `high` are the stops it
+    clamps to. It reads the state, not the series afterwards: the
+    temperature master's output is cP_Part + cI_Part + thetaDJ_WP, and
+    cP_Part is overwritten every step. `control/tuning.py` builds one of
+    these per loop of the catalogue.
     """
 
     setpoint: str  # parameter in p
     measurement: str  # series in v
-    output: Callable[[dict[str, np.ndarray], dict], np.ndarray]
-    series: tuple[str, ...]  # what `output` reads from v
+    output: Callable[[SimulationState], float]
     low: float = -math.inf
     high: float = math.inf
 
@@ -175,15 +177,16 @@ def forecast(
 
     start = twin.idx
     setpoints = [float(twin.p[watch.setpoint])]
+    outputs = [float(watch.output(twin))]
+
+    def record(s: SimulationState) -> None:
+        setpoints.append(float(s.p[watch.setpoint]))
+        outputs.append(float(watch.output(s)))
+
     steps = max(1, round(hours / twin.dt))
     blocks = math.ceil(steps / max(1, speedfactor))
     stopped = run_blocks(
-        twin,
-        model,
-        twin_automaton,
-        blocks,
-        speedfactor=max(1, speedfactor),
-        on_step=lambda s: setpoints.append(float(s.p[watch.setpoint])),
+        twin, model, twin_automaton, blocks, speedfactor=max(1, speedfactor), on_step=record
     )
 
     window = slice(start, twin.idx + 1)
@@ -191,12 +194,7 @@ def forecast(
     t = t - t[0]
     measurement = np.asarray(twin.v[watch.measurement][window], float)
     setpoint = np.asarray(setpoints, float)
-    output = np.asarray(
-        watch.output(
-            {name: np.asarray(twin.v[name][window], float) for name in watch.series}, dict(twin.p)
-        ),
-        float,
-    )
+    output = np.asarray(outputs, float)
     if band is None:
         reference = abs(scenario.step) if scenario.step else abs(setpoint[0])
         band = 0.02 * reference if reference else 1e-9

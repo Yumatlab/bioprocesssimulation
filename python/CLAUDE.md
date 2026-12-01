@@ -1247,6 +1247,11 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   der prüft nach dem Phasenstart keinen Stopp), `forecast`, `metrics`. Mit
   denselben Verstärkungen bitgleich zum echten Lauf, Phasenwechsel und
   `speedfactor` eingeschlossen (Test).
+- **Phase 2 (Katalog) steht**, `control/tuning.py`: acht Kreise wie
+  `CONTROL_LOOPS`, je Kreis „wirkt gerade?" mit Grund (der Feed hängt an mehr
+  als seinem Modus), Normierung als Quelltext und Wert, Verstärkungen mit
+  festem Vorzeichen, log10-Schieber. Tests halten den Katalog gegen die
+  Modellquelle, nicht gegen sich selbst.
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).

@@ -36,8 +36,7 @@ TEMPLATE_DB = (
 STIRRER = Watch(
     setpoint="pO2w",
     measurement="pO2",
-    output=lambda v, p: v["NSt"] / p["NStmax"],
-    series=("NSt",),
+    output=lambda s: s.v.NSt[s.idx] / s.p.NStmax,
     low=0.3,
     high=1.0,
 )

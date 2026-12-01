@@ -477,6 +477,36 @@ Tests:
 - `test_only_the_loop_of_the_current_mode_is_active`
 - `test_each_loop_knows_how_its_error_and_output_are_normalised` (gegen die Modellquelle)
 
+#### Ergebnis Phase 2 (01.12.2026)
+
+`control/tuning.py`, ohne Qt. `CATALOGUE`: dieselben acht Kreise wie
+`CONTROL_LOOPS` (Test), je Kreis `acting(p, a)` mit Begründung, Normierung
+des Fehlers als Quelltext **und** als Wert, Stellgröße aus dem Zustand mit
+Quellzeile und Anschlägen, Verstärkungen mit festem Vorzeichen und
+`typical`, Anti-Windup-Schalter. Feed R{n} wird über `feed_loop(n)` je
+Reservoir aufgelöst; die Vorlage selbst scheitert laut, wenn man sie rechnen
+lässt. `LogScale`, `slider_for`, `value_at`: ±3 Dekaden, 0,05 Dekaden, 120
+Stellungen; null ist „aus", keine Stellung.
+
+- **„Wann wirkt ein Kreis" ist mehr als sein Modus.** Der geschlossene Feed
+  wirkt nur bei `f_feed` = 1, auf seinem Reservoir, ohne Exponential- oder
+  Pulsphase und nicht bei `Mode_pO2` = 4 — die Reihenfolge der Zweige in
+  `_feeding`. Der pO2-Feed setzt ebenfalls aus, solange eine Feedphase läuft.
+- **Die Stellgröße wird aus dem Zustand gelesen** (`Watch.output(state)`,
+  Phase 1 dafür umgestellt): der Ausgang des Temperatur-Masters ist
+  `cP_Part + cI_Part + thetaDJ_WP`, und `cP_Part` steht in keiner Reihe.
+- **pH bekommt keinen Vorschlag** (`proposal=False`, P-Regler mit Totband),
+  nur den Schieber für `KP_pH`. Die Temperatur bietet die Folgeregler
+  `KP_temp2c`/`KP_temp2h` zusätzlich an (D4).
+- `typical` ist der Wert des Modells „Escherichia model"; für Feed R{n} die
+  Werte von Reservoir 1 (Test gegen `model_parameterTab`).
+- Normierung in beiden Modellen Zeichen für Zeichen gleich, ebenso die
+  Stellgrößenzeilen (bis auf ein `* 1` bei der Gasmischung von E. coli).
+
+Tests: `tests/test_tuning.py`, 20. Gegenproben: falsche Normierung der
+Gasmischung, fehlendes Vorzeichen bei `KP_feedpO2`, fehlende Prüfung auf
+laufende Feedphase — jeweils rot.
+
 ### Phase 3 — Sprungversuch und Einstellregel (1 Sitzung)
 
 - `control/identification.py`: Sprungversuch auf der Kopie, Anpassung an
