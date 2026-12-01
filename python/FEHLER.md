@@ -51,6 +51,7 @@ dort wurde schon vorher ohne diesen Umweg korrigiert, wie bei F-01 und
 | Nr. | Fehler | Herkunft | Organismus | Wirkung | Vorschlag |
 |---|---|---|---|---|---|
 | F-32 | **PySide6 6.12.0 lässt den Interpreter abstürzen**, wenn Fenster abgebaut werden, deren Schaltflächen an ein `lambda` gebunden sind, das das Fenster festhält: „Fatal Python error: bool_dealloc: deallocating True or False" — ein Referenzzählerfehler in der Erweiterung, der sich je abgebautem Fenster aufsummiert. Unter Python 3.11 sind `True`/`False` nicht unsterblich | Fremdbibliothek | — | gemessen (18.11.2026): alle Tests bestehen, der Prozess endet mit Exit-Code 134/139 (Linux-CI, macOS). Nachgestellt: 30 × „Load Project" auf- und abgebaut → Absturz; mit 6.11.2 und 6.11.3 nicht. Eingegrenzt auf die Verbindung `compact_button.clicked → lambda: self.compact()` in `SelectProjectWindow`; ein gleich gebautes Minimalbeispiel stürzt auch nach 5000 Fenstern nicht ab, das Muster allein reicht also nicht. 28 solcher Verbindungen im Code | **umgangen**: `PySide6<6.12` in `pyproject.toml`. **Nachgemessen 30.11.2026** (Stand 3.1.0, `c599b70`, eigene Umgebung, Python 3.11.9): 6.12.0 ist weiter die neueste Version; `tests/test_gui.py` allein 44 bestanden, Exit-Code 139, ganze Suite 1072 bestanden, 1 übersprungen, Exit-Code 139. Mit 6.11.3 dieselbe Suite Exit-Code 0. Sperre bleibt. Aufheben, sobald eine neuere Version mit `tests/test_gui.py` allein und der ganzen Suite mit Exit-Code 0 durchläuft. Beim Wechsel auf Python ≥ 3.12 wäre der Absturz vermutlich weg (unsterbliche `True`/`False`), der Zählerfehler nicht |
+| F-37 | **Die Sauerstoffbilanz ist explizit gekoppelt.** OTR wird aus `xOL[prev]` gerechnet (also aus `cOL` zwei Schritte zurück), OUR aus `cOL[prev]`; beide gehen als Konstanten in die ODE des nächsten Schritts. Der Stoffübergang ist damit ein expliziter, um zwei Schritte verzögerter Term: schwingend ab kLa·Δt ≈ 0,25, instabil ab ≈ 1. Nahe der Sauerstofflimitierung (`cOL` → `kO`) ist OUR so empfindlich, dass sie schon bei 2 s springt | MATLAB | beide | gemessen (01.12.2026, `tools/tuning_phase0.py`): im **offenen** Kreis, ohne Regler, ist die pO2-Sprungantwort bei 2 s glatt, bei 5 s gedämpft schwingend und bei 10 s instabil (E. coli Rührer, kLa 401 h⁻¹: kLa·Δt 0,22 / 0,56 / 1,11). Über 8 h erreicht kLa 543 (E. coli) bzw. 615 h⁻¹ (Pichia): stabil nur bis Δt ≈ 6 s. OUR springt in den ausgelieferten E.-coli-Läufen bei 2 s in 1,8 % der Schritte zwischen 0,03 und 1,1 g/(l·h). Erklärt die Prüflücke „große Schrittweiten“ (pO2 154/209 % bei 30/60 s). Kein Verstärkungssatz hilft: bei 10 s erreicht das beste Raster RMS 4,25 gegen 0,25 bei 2 s | OTR und OUR in die rechte Seite der ODE nehmen (aus dem jeweiligen `cOL` innerhalb des Schritts). Ändert den E.-coli-Referenzlauf → eigene Methode und Original in `tests/matlab_arithmetic.py`, wie F-03. Bis dahin: Δt ≤ 5 s für pO2-Regelung |
 
 ---
 
@@ -110,8 +111,13 @@ Fehlerliste, aber hierher, damit es nicht vergessen wird:
 - Große Schrittweiten: Δt ist im Bedienfeld bis 3600 s einstellbar, geprüft
   ist 2 s (Pichias Feed auch 5 und 10 s). Bei der Messung zu F-02/F-33
   (2 h, beimpft) lag pO2 bei Δt = 30/60 s deutlich anders als bei 2 s —
-  E. coli 154/209 % gegen 102 %, Pichia 360/2764 % gegen 114 %. Nicht
-  untersucht, ob und ab wann das ein Fehler ist.
+  E. coli 154/209 % gegen 102 %, Pichia 360/2764 % gegen 114 %. **Geklärt
+  (01.12.2026): F-37**, die explizite Kopplung der Sauerstoffbilanz.
+- Pichias Rührerregler (`KD_agi` = 0,015, KD/Δt ≈ 27) arbeitet als
+  Zweipunktregler: Rührer 42 % der Zeit am Maximum, 58 % am Minimum, pO2 im
+  Mittel 81 % bei Sollwert 20 (Spätphasenmodell, 2 h). Mit `KD_agi` = 0 steht
+  er am Minimum bei 47 %. Eine Verstärkung, kein Fehler im Code — ein Fall für
+  das Reglerwerkzeug (`Projektplan_Regleroptimierung.md`, Ergebnis Phase 0).
 - Temperaturregelung (gemessen bei F-11): Pichia hält den Sollwert 30 °C
   nicht (Ende 31,5 °C nach 8 h, RMS 1,56 K), und Abkühlen von 37 auf 30 °C
   kommt in beiden Organismen in 2 h nicht unter 31,7 °C. `thetaDJ_WP` = 32 °C

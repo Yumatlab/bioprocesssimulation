@@ -1222,6 +1222,25 @@ wirklich. Deshalb bleiben `KP_agi`/`KI_agi`/`KD_agi` unverändert: eine
 Verstärkung, die an jedem gemessenen Punkt dasselbe Ergebnis liefert, ist
 nicht abgestimmt, sondern folgenlos.
 
+### Reglerwerkzeug, Phase 0 (01.12.2026)
+
+Plan `Projektplan_Regleroptimierung.md`, Ergebnis dort unter Phase 0;
+Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
+
+- **`copy.deepcopy((state, automaton))` ist eine vollständige Kopie** —
+  12 h nach der Kopie bitgleich, Phasenwechsel eingeschlossen, 3,5 ms.
+- **Sprungversuche als Differenz zweier Kopien**, Arbeitspunkt bei 2 s
+  angefahren, Δt erst an den Kopien umgestellt, übrige Kreise festgehalten.
+  Sonst misst man Wachstum, Arbeitspunkte oder die Rührerwärme (∝ NSt³) mit.
+- **F-37:** OTR und OUR gehen als Konstanten des Vorschritts in die ODE. Ab
+  kLa·Δt ≈ 1 ist die Sauerstoffbilanz im offenen Kreis instabil — bei kLa bis
+  615 h⁻¹ also ab Δt ≈ 6 s. Bei 5 s holt Neuabstimmen die Regelgüte von 2 s
+  zurück (Rührer RMS 9,42 → 0,25), bei 10 s nicht (bestes Raster 4,25).
+- **Projekt 716 trägt die alten pO2-Verstärkungen**, die abgestimmten stehen
+  nur im Modell „Escherichia model". Wer an 716 misst, misst die alten.
+- **Pichias `KD_agi` macht den Rührerregler zum Zweipunktregler** (siehe
+  `FEHLER.md`, Prüflücken).
+
 ### Offen aus Phase 3
 
 - **`Mode_pH` 0, `Mode_temp` 0 und `Mode_pO2` 2/3/4 sind ungeprüft.** Der

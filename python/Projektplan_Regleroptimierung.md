@@ -262,6 +262,122 @@ Eine Sitzung je Phase, nach jeder die ganze Suite, dann `CLAUDE.md`.
   vollständig ist.
 - Klären, ob die heutigen Pichia-Projekte die alten Feed-Verstärkungen tragen.
 
+#### Ergebnis Phase 0 (01.12.2026, Stand 3.1.0)
+
+Messstand: `tools/tuning_phase0.py fork | steps | baseline`. Sprungversuche
+als **Differenz zweier Kopien** am selben Arbeitspunkt (eine mit Sprung, eine
+ohne), damit das Wachstum der Kultur herausfällt; die übrigen Kreise sind für
+die Dauer des Versuchs festgehalten. Der Arbeitspunkt wird immer bei Δt = 2 s
+angefahren und Δt erst an den Kopien umgestellt, wie es das Steuerfenster
+tut — bei 5 oder 10 s angefahren landeten die Kreise woanders (E.-coli-Rührer
+am Minimum), und man verglich Arbeitspunkte statt Schrittweiten.
+
+**1. Kopieren trägt.** `copy.deepcopy((state, automaton))`: keine gemeinsamen
+Objekte, und nach der Kopie laufen beide 12 h **bitgleich** (80 Reihen, 19
+Logeinträge, alle fünf Phasen von 519 schalten erst nach der Kopie). 3,5 ms
+für einen 12-h-Zustand. `fork()` in Phase 1 ist damit `deepcopy`.
+
+**2. Die Sauerstoffbilanz ist explizit gekoppelt — das ist die eigentliche
+Δt-Grenze, nicht die Regler (neu: F-37).** OTR wird aus `xOL[prev]` gerechnet,
+also aus `cOL` zwei Schritte zurück, OUR aus `cOL[prev]`; beide gehen als
+Konstanten in die ODE des nächsten Schritts. Der Stoffübergang ist damit ein
+expliziter, um zwei Schritte verzögerter Term: schwingend ab kLa·Δt ≈ 0,25,
+instabil ab ≈ 1. Gemessen im **offenen Kreis** (ohne jeden Regler):
+
+| | kLa am Arbeitspunkt | kLa·Δt bei 2 / 5 / 10 s | Sprungantwort |
+|---|---|---|---|
+| E. coli, Rührer | 401 h⁻¹ | 0,22 / 0,56 / 1,11 | glatt / gedämpft schwingend / **instabil** (±20 statt 0,83) |
+| Pichia, Rührer | 606 h⁻¹ | 0,34 / 0,84 / 1,68 | glatt / schwingend / instabil |
+
+Über 8 h erreicht kLa 543 h⁻¹ (E. coli) bzw. 615 h⁻¹ (Pichia): **stabil nur
+bis Δt ≈ 6 s, schwingungsfrei nur bis ≈ 1,5 s.** Dazu OUR: nahe der
+Sauerstofflimitierung (`cOL` → `kO` = 0,0004 g/l) ist ihre Empfindlichkeit
+OURmax/kO so groß, dass sie schon bei 2 s zwischen 0,03 und 1,1 springt — in
+den ausgelieferten E.-coli-Läufen 1,8 % aller Schritte. Das erklärt die
+Prüflücke „große Schrittweiten" (pO2 154/209 % bei 30/60 s).
+
+**Kein Verstärkungssatz hilft darüber hinweg**, und das ist gemessen. Rührer,
+E. coli, Raster KP × KI (25 Sätze, KD 0):
+
+| Δt | Modellvorgabe (1 / 60 / 0,002) | bestes Raster |
+|---|---|---|
+| 2 s | RMS 0,25 | — |
+| 5 s | 9,42 | **0,25** (0,5 / 60 / 0) |
+| 10 s | 13,57 | 4,25 (0,05 / 60 / 0) |
+
+Bei 5 s holt Neuabstimmen also alles zurück — genau die Aufgabe des
+Werkzeugs. Bei 10 s nicht: dort ist das Modell selbst instabil.
+
+**3. FOPDT je Kreis** (K in den normierten Einheiten des Reglers, Δt = 2 s):
+
+| Kreis | Modell | K | T | L | R² | Bemerkung |
+|---|---|---|---|---|---|---|
+| E. coli pO2 Rührer | FOPDT | 0,83 | 11 s | 11 s | 0,996 | −Sprung 15 % stärker |
+| E. coli pO2 Begasung | FOPDT | 0,57 | 14 s | 11 s | 0,994 | |
+| E. coli pO2 Feed | FOPDT | −3,6 | 120 s | 44 s | 0,991 | −Sprung 55 % stärker |
+| E. coli pO2 Gasmischung | **keins** | | | | 0,15 | Arbeitspunkt mit den Verstärkungen von 716 nicht zu finden (s. 5.) |
+| E. coli Feed R1 | FOPDT ≈ Integrator | 0,21 | 45 min | 33 s | 0,999 | stark nichtlinear: −Sprung nur ⅓ |
+| Pichia Feed R2 | **Integrator** | k' = 0,30 h⁻¹ | — | 0 | 1,000 | −Sprung 5-fach (Aufnahme sättigt) |
+| E. coli Temperatur (Master) | FOPDT | 0,024 /K | 130 s | 90 s | 0,81 | Folgeregler geschlossen |
+| Pichia Temperatur (Master) | FOPDT | 0,023 /K | 470 s | 23 s | 1,000 | |
+| Füllgewicht | **Integrator** | k' = −0,83 h⁻¹ | — | = Δt | 1,000 | analytisch FHmax·ρL/Bereich |
+| pH (Laugenpumpe) | FOPDT | 0,21 | 365 s | 4 s | 1,000 | Regler ist P mit Totband — SIMC nicht anwendbar |
+
+Folge für Phase 3: **zwei Modellformen** (FOPDT und Integrator mit Verzögerung)
+und die SIMC-Regel je Form; Kreise mit starker Asymmetrie (Feed) bekommen den
+Hinweis, dass ein Satz nur zu seinem Arbeitspunkt passt. Für pH kein
+Vorschlag, nur KP.
+
+**4. Die Faustregel Δt/2 trägt nicht — und wird nicht gebraucht.** Die
+scheinbare Totzeit im offenen Kreis wächst je Kreis verschieden: Füllgewicht
+genau 1,0·Δt (eine Indexverschiebung), pH 2,0·Δt, Temperatur E. coli 1,8·Δt,
+Pichia 0, pO2 2,9–3,7·Δt (dort mit numerischer Schwingung vermischt), Feed R2
+0,5·Δt. Weil der Sprungversuch ohnehin beim Δt des Projekts läuft, steckt
+dieser Anteil schon im gemessenen L; die Regel addiert nur noch Δt/2 für das
+Halteglied des Reglers. **Vorschlag für D10:** L_SIMC = L(gemessen bei
+Projekt-Δt) + Δt/2.
+
+**5. Ausgangslage** (2 h nach 0,5 h Anlauf, „weiter wie bisher";
+vollständig: `tuning_phase0.py baseline`), pO2-RMS in %:
+
+| | 2 s | 5 s | 10 s | am Anschlag bei 2 s |
+|---|---|---|---|---|
+| E. coli Rührer, Projekt 716 | 6,80 | 23,7 | 19,8 | 53 % |
+| E. coli Rührer, Modellvorgabe | 0,25 | 9,42 | 13,6 | 0 % |
+| E. coli Begasung, 716 / Modell | 0,68 / 0,09 | 12,9 / 10,7 | 22,3 / 17,9 | 0 % |
+| E. coli Gasmischung, 716 / Modell | 14,0 / 0,22 | 36,6 / 9,9 | 87,7 / 16,1 | 97 % / 0 % |
+| E. coli pO2-Feed | 1,20 | 6,29 | 13,5 | 0 % |
+| Pichia Rührer (Spätphase, 20 %) | 59,6 | 75,0 | 84,5 | **100 %** (versorgungsbegrenzt, K3) |
+
+Temperatur E. coli RMS 0,07 K (alle Δt), Pichia **1,5–1,9 K** (hält 30 °C
+nicht, Prüflücke); Feed R1 0,03 g/l, Feed R2 0,47 g/l; pH E. coli 0,12,
+Pichia 0,62.
+
+- **Projekt 716 trägt noch die alten pO2-Verstärkungen** (Gasmischung
+  0,4 / 0,003 / 0,0005, Rührer KI 5, KD 0,015); die Werte von `tune_po2.py`
+  stehen nur in der Modellvorgabe. Mit 716 sitzt die Gasmischung zu 97 % am
+  Anschlag — deshalb gibt es dort keinen Arbeitspunkt für einen Sprung.
+- **Pichias Rührer-D-Anteil macht den Kreis zum Zweipunktregler.**
+  `KD_agi` = 0,015 (KD/Δt ≈ 27) auf einer bei kLa·Δt = 0,34 schwingenden
+  Messung: Rührer 42 % am Maximum, 58 % am Minimum, pO2 im Mittel 81 % bei
+  Sollwert 20. Mit `KD_agi` = 0: Rührer am Minimum, pO2 47 % (wirklich
+  versorgungsbegrenzt); bei Sollwert 60 % regelt der Kreis dann (RMS 9,8
+  statt 23,1). Ein erster Fall für das Werkzeug.
+
+**6. Pichia-Projekte und Feed-Verstärkungen:** 519 und 520 tragen 1 / 5 /
+0,005 (F-01, seit 18.11.2026 korrigiert). K3s Hinweis auf −2/−15/−0,009 ist
+erledigt.
+
+**Folgen für den Plan:**
+
+- K2 stimmt nur halb: Δt ist Abtastung **und** ändert das Modell selbst. Das
+  Werkzeug muss bei kLa·Δt > 1 (über den Lauf gesehen: Δt > ≈ 6 s) sagen,
+  dass der pO2-Kreis numerisch instabil ist und kein Verstärkungssatz hilft —
+  ein zweiter Hinweis neben „am Anschlag".
+- F-37 zu beheben hieße, OTR und OUR in die rechte Seite der ODE zu nehmen;
+  das ändert den Referenzlauf (Naht + `matlab_arithmetic.py`, wie F-03). Ob
+  vor oder nach dem Werkzeug, entscheidet der Anwender.
+
 ### Phase 1 — Vorausrechnung, ohne Oberfläche (1 Sitzung)
 
 Tests:
