@@ -1259,6 +1259,11 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   umgekehrt** (Messwert − Sollwert, in kg) — `error_sign` und
   `measurement_factor` im Katalog. Befund: `KI_temp1` = 0,1 1/h (80 h
   Nachstellzeit) ist der Grund, warum Pichia 30 °C nicht hält.
+- **Phase 4 (Fenster) steht**, `gui/windows/tuning.py`, über Settings →
+  Tune controllers… und „Tune…" je Kreis. Kopiert wird im GUI-Thread,
+  gerechnet daneben; `Scheduler` hat einen Wartplatz (neue Anfrage ersetzt
+  die wartende). In Tests `TuningWindow.THREADED = False`, dann ist jedes
+  Ergebnis da, bevor der Aufruf zurückkehrt.
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).

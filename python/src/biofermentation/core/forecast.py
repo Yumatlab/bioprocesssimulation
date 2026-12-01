@@ -169,8 +169,9 @@ def forecast(
 
     `gains` may hold any parameter, an anti-windup flag as well as a gain.
     `band` is the tolerance for the settling time in the unit of the
-    measurement; by default 2 % of the setpoint step, or of the setpoint
-    without one.
+    measurement; by default the larger of 5 % of the setpoint step and 2 %
+    of the setpoint. Narrower, the process's own disturbances keep it out of
+    the band (E. coli's pO2 moves by 0.2 points every few minutes).
     """
     twin, twin_automaton = fork(state, automaton)
     for name, value in (gains or {}).items():
@@ -199,8 +200,7 @@ def forecast(
     setpoint = np.asarray(setpoints, float)
     output = np.asarray(outputs, float)
     if band is None:
-        reference = abs(scenario.step) if scenario.step else abs(setpoint[0])
-        band = 0.02 * reference if reference else 1e-9
+        band = max(0.05 * abs(scenario.step), 0.02 * abs(setpoint[0])) or 1e-9
     result = metrics(
         t,
         measurement,

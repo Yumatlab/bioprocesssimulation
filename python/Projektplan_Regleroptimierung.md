@@ -598,6 +598,41 @@ Tests:
 - `test_an_inactive_loop_is_shown_grey_with_its_reason`
 - `test_the_window_never_writes_into_the_process` (bis zum Übernehmen)
 
+#### Ergebnis Phase 4 (01.12.2026)
+
+`gui/windows/tuning.py`: `TuningWindow`, `GainRow`, `Scheduler`. Erreichbar
+über **Settings → Tune controllers…** und **„Tune…" an jedem Kreis** im Tab
+Controllers (`ControllerView.tune_requested`); ein Fenster je Projekt, ein
+zweiter Knopf holt es auf den anderen Kreis, es schließt mit dem Projekt.
+
+- **Kopie im GUI-Thread, Rechnung daneben.** Der Runner rechnet im
+  GUI-Thread; dort wird kopiert (Zustand und Automat), gerechnet wird in
+  einem Thread. Alt und neu laufen von derselben Kopie (Test: gleicher
+  Startpunkt).
+- **`Scheduler` mit einem Wartplatz:** läuft eine Rechnung, ersetzt jede
+  neue Anfrage die wartende; ein überholtes Ergebnis wird verworfen. Ein
+  Thread, der nach dem Schließen fertig wird, spricht kein gelöschtes Objekt
+  mehr an.
+- **Ein Schieber rechnet beim Loslassen**, nicht beim Ziehen; ein
+  Tastaturschritt, eine getippte Zahl und „off" sind je eine Entscheidung.
+  Eine Zahl außerhalb des Schiebers zentriert ihn neu.
+- **Nicht wirkende Kreise** grau in der Auswahl, Grund im Tooltip und über
+  den Schiebern; dann wird nichts gerechnet. pH: Schieber ja, „Suggest" nein.
+- **„Suggest"** füllt die Schieber (D aus) und zeigt Strecke (Form, K, T, L,
+  R²), θ und τc; eine Ablehnung sagt ihren Grund. τc-Feld: 0 heißt θ.
+- **Ausregelband** jetzt max(5 % des Sprungs, 2 % des Sollwerts) — mit 2 %
+  des Sprungs kam E. colis pO2 wegen seiner eigenen Störungen (0,2 Punkte)
+  nie ins Band.
+- Zahlen mit vier gültigen Stellen, Zeitachse in Minuten.
+
+Tests: `tests/test_tuning_window.py`, 16. Gegenproben: Schieber rechnet beim
+Ziehen, Warteschlange statt Wartplatz, Schieberwerte in den Prozess
+geschrieben — je der zugehörige Test rot.
+
+Offen für Phase 5: „Übernehmen" (über `_set_parameter`), „Als
+Modellvorgabe speichern", Einstellung zum Ausblenden; und die Vorgabe für τc
+bei Integratoren (Feed, Füllgewicht).
+
 ### Phase 5 — Übernehmen und Einstellung (1 Sitzung)
 
 - „Übernehmen" über `_set_parameter`, „Als Modellvorgabe speichern" über

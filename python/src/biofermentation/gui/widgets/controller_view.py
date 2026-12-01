@@ -11,13 +11,14 @@ step just produced. What a loop is called and which signals it taps comes
 from the organism (`OrganismModel.control_loops`), not from this file.
 """
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -150,6 +151,14 @@ class LoopPanel(QGroupBox):
         output_row.addWidget(self.output_label)
         layout.addLayout(output_row)
 
+        # The way into the tuning tool for this loop (plan, D9).
+        self.tune_button = QPushButton("Tune…")
+        self.tune_button.setToolTip("Try other gains on a forecast of the running process")
+        tune_row = QHBoxLayout()
+        tune_row.addStretch()
+        tune_row.addWidget(self.tune_button)
+        layout.addLayout(tune_row)
+
     # ------------------------------------------------------------ state --
 
     def refresh(self, state) -> None:
@@ -217,6 +226,8 @@ class LoopPanel(QGroupBox):
 class ControllerView(QWidget):
     """Every loop the organism declares, in a scrolling grid of panels."""
 
+    tune_requested = Signal(str)  # loop name, {n} resolved
+
     def __init__(self, loops, reservoirs: int = 1, parent: QWidget | None = None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -241,6 +252,9 @@ class ControllerView(QWidget):
         self.panels: list[LoopPanel] = []
         for loop in _expand(loops, reservoirs):
             panel = LoopPanel(loop)
+            panel.tune_button.clicked.connect(
+                lambda _checked=False, name=loop.name: self.tune_requested.emit(name)
+            )
             grid.addWidget(panel, len(self.panels) // COLUMNS, len(self.panels) % COLUMNS)
             self.panels.append(panel)
         for column in range(COLUMNS):

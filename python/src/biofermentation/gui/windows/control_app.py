@@ -136,6 +136,7 @@ class ControlWindow(QMainWindow):
         self.db_path = Path(db_path)
         self.figure_windows: list = []
         self.data_tables: list = []
+        self.tuning_window = None
         # What this installation shows, read once here. A window keeps what it
         # was built with; the dialog says so rather than pretending otherwise.
         self.settings, self._settings_problem = load_settings()
@@ -339,6 +340,7 @@ class ControlWindow(QMainWindow):
         self.template_menu.aboutToShow.connect(self._fill_template_menu)
 
         settings = bar.addMenu("Settings")
+        add(settings, "Tune controllers…", lambda: self.open_tuning())
         add(settings, "Reset controller parameters", self.reset_controller_gains)
         add(settings, "Panel layout…", self.edit_panel_layout)
         add(settings, "PCS layout…", self.edit_pcs_layout)
@@ -572,6 +574,7 @@ class ControlWindow(QMainWindow):
             getattr(self.runner.organism, "control_loops", ()),
             self.setup.info.reservoirs or 1,
         )
+        self.controller_view.tune_requested.connect(lambda name: self.open_tuning(name))
         return self.controller_view
 
     def _build_variable_pool(self) -> QWidget:
@@ -1728,6 +1731,30 @@ class ControlWindow(QMainWindow):
         self.note("Data table opened", OPERATION_EVENT)
         return window
 
+    def open_tuning(self, loop: str | None = None):
+        """The controller tuning tool, on this runner. One window, brought forward.
+
+        It computes on copies and never writes into the process; a setting is
+        taken over as an ordinary parameter change.
+        """
+        from .tuning import TuningWindow
+
+        if self.tuning_window is None:
+            self.tuning_window = TuningWindow(
+                self.runner, self.runner.organism.metadata.n_reservoirs, loop
+            )
+            self.tuning_window.setWindowTitle(f"Tune controllers — {self.setup.info.name}")
+            self.tuning_window.closed.connect(self._tuning_closed)
+            self.note("Controller tuning opened", OPERATION_EVENT)
+        elif loop is not None:
+            self.tuning_window.set_loop(loop)
+        self.tuning_window.show()
+        self.tuning_window.raise_()
+        return self.tuning_window
+
+    def _tuning_closed(self) -> None:
+        self.tuning_window = None
+
     def _table_closed(self, window) -> None:
         if window in self.data_tables:
             self.data_tables.remove(window)
@@ -1770,6 +1797,8 @@ class ControlWindow(QMainWindow):
             return
         for window in list(self.figure_windows) + list(self.data_tables):
             window.close()
+        if self.tuning_window is not None:
+            self.tuning_window.close()
         # Back first, then close: a detached page belongs to this window.
         self.tabs.attach_all()
         self.runner.pause()
