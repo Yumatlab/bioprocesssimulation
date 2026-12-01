@@ -121,6 +121,11 @@ class TunableLoop:
     #: The denominator of the normalised error, as both models write it, and
     #: its value. The text is what the source test looks for.
     error: str  # key in a
+    #: The error before it is normalised, as both models compute it. Every
+    #: loop takes setpoint - measurement except the liquid weight, which takes
+    #: measurement - setpoint (`error_sign` -1) and weighs the volume
+    #: (`measurement_factor` rhoL).
+    error_formula: str
     error_source: str
     error_scale: Callable[[dict], float]
     #: The controller's output in its own units, from the state after a
@@ -135,6 +140,8 @@ class TunableLoop:
     #: False where a tuning rule does not apply; `note` says why.
     proposal: bool = True
     note: str = ""
+    error_sign: int = 1
+    measurement_factor: str = ""  # parameter that turns the measurement into the setpoint's unit
     reservoir: int | None = field(default=None)
 
     def resolve(self, n: int) -> "TunableLoop":
@@ -149,6 +156,7 @@ class TunableLoop:
             setpoint=fill(self.setpoint),
             measurement=fill(self.measurement),
             error=fill(self.error),
+            error_formula=fill(self.error_formula),
             gains=tuple(replace(g, name=fill(g.name)) for g in self.gains),
             reservoir=n,
         )
@@ -175,9 +183,13 @@ class TunableLoop:
             return False, "an exponential or pulse feed phase drives the pump"
         return True, ""
 
+    def measured(self, p: dict) -> float:
+        """The factor from the measurement series to the setpoint's unit."""
+        return float(p[self.measurement_factor]) if self.measurement_factor else 1.0
+
     def watch(self, p: dict) -> Watch:
         low, high = self.stops(p)
-        return Watch(self.setpoint, self.measurement, self.output, low, high)
+        return Watch(self.setpoint, self.measurement, self.output, low, high, self.measured(p))
 
 
 def _per_reservoir(*_):
@@ -199,6 +211,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="pHL",
         unit="",
         error="ce_pH",
+        error_formula="epH = p.pHw - v.pHL[prev]",
         error_source="(p.pHLmaxgr - p.pHLmingr)",
         error_scale=lambda p: p["pHLmaxgr"] - p["pHLmingr"],
         # Acid positive, alkali negative: the two pumps of the split range.
@@ -220,6 +233,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="thetaL",
         unit="°C",
         error="ce",
+        error_formula="e = p.thetaLw - v.thetaL[prev]",
         error_source="(p.thetaLmaxgr - p.thetaLmingr)",
         error_scale=lambda p: p["thetaLmaxgr"] - p["thetaLmingr"],
         # The master's output: the jacket temperature it asks the slave for.
@@ -241,6 +255,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="pO2",
         unit="%",
         error="ce_agi",
+        error_formula="cEagi = p.pO2w - v.pO2[prev]",
         error_source=PO2_ERROR,
         error_scale=lambda p: 100 - 1,
         output=lambda s: s.v.NSt[s.idx] / s.p.NStmax,
@@ -261,6 +276,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="pO2",
         unit="%",
         error="ce_aeration",
+        error_formula="cEaeration = p.pO2w - v.pO2[prev]",
         error_source=PO2_ERROR,
         error_scale=lambda p: 100 - 1,
         # Air up to its maximum, then oxygen on top: 0.3 … 2.
@@ -282,6 +298,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="pO2",
         unit="%",
         error="ce_gasmix",
+        error_formula="cEgasmix = p.pO2w - v.pO2[prev]",
         error_source="(1 - p.xOAIR)",
         error_scale=lambda p: 1 - p["xOAIR"],
         output=_v("xOGin"),
@@ -302,6 +319,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="pO2",
         unit="%",
         error="ce_feedpO2",
+        error_formula="cEfeedpO2 = p.pO2w - v.pO2[prev]",
         error_source="(100 - 0)",
         error_scale=lambda p: 100 - 0,
         output=lambda s: s.v.FR1[s.idx] / s.p.FR1max,
@@ -324,6 +342,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="VL",
         unit="kg",
         error="ce_LW",
+        error_formula="cELW = v.VL[prev] * p.rhoL - p.LWw",
         error_source="(p.VLmax * p.rhoL - p.VLmin * p.rhoL)",
         error_scale=lambda p: p["VLmax"] * p["rhoL"] - p["VLmin"] * p["rhoL"],
         output=lambda s: s.v.FH[s.idx] / s.p.FHmax,
@@ -335,6 +354,8 @@ CATALOGUE: tuple[TunableLoop, ...] = (
             Gain("KD_LW", "D", typical=1.0),
         ),
         anti_windup="f_awLW",
+        error_sign=-1,
+        measurement_factor="rhoL",
     ),
     TunableLoop(
         name="Feed R{n}",
@@ -344,6 +365,7 @@ CATALOGUE: tuple[TunableLoop, ...] = (
         measurement="cS{n}L",
         unit="g/l",
         error="ce_feedR{n}",
+        error_formula="cEfeedR = cSLw - cSL",
         # cSLwmax = cS{n}R{n} · 0.2, cSLwmin = 0.01 two lines above.
         error_source="(cSLwmax - cSLwmin)",
         error_scale=_per_reservoir,

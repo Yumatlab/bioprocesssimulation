@@ -1252,6 +1252,13 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   als seinem Modus), Normierung als Quelltext und Wert, Verstärkungen mit
   festem Vorzeichen, log10-Schieber. Tests halten den Katalog gegen die
   Modellquelle, nicht gegen sich selbst.
+- **Phase 3 (Sprungversuch, SIMC) steht**, `control/identification.py`.
+  θ = L + Δt/2 + 3,6 s Fehlerfilter, τc = θ, PI. Kein Vorschlag mit Grund,
+  wo es keinen geben darf (pH, R² < 0,9 in beiden Richtungen, Sollwert
+  unerreichbar, Vorzeichen). **Das Füllgewicht rechnet seinen Fehler
+  umgekehrt** (Messwert − Sollwert, in kg) — `error_sign` und
+  `measurement_factor` im Katalog. Befund: `KI_temp1` = 0,1 1/h (80 h
+  Nachstellzeit) ist der Grund, warum Pichia 30 °C nicht hält.
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).

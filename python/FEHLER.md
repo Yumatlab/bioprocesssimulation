@@ -120,4 +120,11 @@ Fehlerliste, aber hierher, damit es nicht vergessen wird:
   nicht (Ende 31,5 °C nach 8 h, RMS 1,56 K), und Abkühlen von 37 auf 30 °C
   kommt in beiden Organismen in 2 h nicht unter 31,7 °C. `thetaDJ_WP` = 32 °C
   ist bei beiden der feste Arbeitspunkt des Mantels; ob das die Ursache ist,
-  ist nicht untersucht — ein Fall für das Reglerwerkzeug.
+  ist nicht untersucht — ein Fall für das Reglerwerkzeug. **Geklärt
+  (01.12.2026, Reglerwerkzeug Phase 3):** `KI_temp1` = 0,1 1/h ist eine
+  Nachstellzeit von 80 h; der Master kann den Abstand vom Arbeitspunkt 32 °C
+  zum Sollwert nicht ausregeln. E. coli fällt es nicht auf, weil Sollwert und
+  Arbeitspunkt dort beide 32 °C sind. Mit dem SIMC-Vorschlag (Pichia
+  Spätphase: KP 369, KI 5990) hält Pichia 30,000 °C nach 2 h, RMS 0,11 statt
+  1,53 K. Eine Verstärkung, kein Fehler im Code; die Vorgaben bleiben, bis
+  der Anwender entscheidet.

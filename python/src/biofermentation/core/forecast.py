@@ -55,6 +55,9 @@ class Watch:
     output: Callable[[SimulationState], float]
     low: float = -math.inf
     high: float = math.inf
+    #: Multiplies the measurement into the setpoint's unit: the liquid weight
+    #: is set in kg and measured as a volume (VL · rhoL).
+    scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -192,7 +195,7 @@ def forecast(
     window = slice(start, twin.idx + 1)
     t = np.asarray(twin.v.t[window], float)
     t = t - t[0]
-    measurement = np.asarray(twin.v[watch.measurement][window], float)
+    measurement = np.asarray(twin.v[watch.measurement][window], float) * watch.scale
     setpoint = np.asarray(setpoints, float)
     output = np.asarray(outputs, float)
     if band is None:

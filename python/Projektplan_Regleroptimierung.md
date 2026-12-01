@@ -524,6 +524,67 @@ Tests:
   gegen die heutigen, gemessenen Werte (`tools/tune_po2.py`) — liegen sie in
   derselben Größenordnung? Wenn nicht: warum.
 
+#### Ergebnis Phase 3 (01.12.2026)
+
+`control/identification.py`, ohne Qt: Öffner je Kreis (die aus
+`tuning_phase0.py`, hierher gezogen), `step_test` (zwei Kopien, ohne
+Phasen, übrige Kreise festgehalten), `fit` (Verzögerung mit Totzeit oder
+Integrator, bessere Anpassung gewinnt; Zeitkonstante > 2 × Fenster gilt als
+Integrator), `simc`, `suggest` → `Suggestion` oder `Refusal` mit Grund.
+
+- **θ = L + Δt/2 + 3,6 s** — das Fehlerfilter jedes Reglers
+  (`pt1_filter`, 0,001 h) ist eine Verzögerung im Kreis wie jede andere; bei
+  einem Integrator kommt seine Verzögerung T hinzu. τc = θ als Vorgabe.
+  SIMC gibt PI: KD wird „aus" vorgeschlagen.
+- **Vorzeichen des Fehlers:** alle Kreise rechnen Sollwert − Messwert, das
+  Füllgewicht Messwert − Sollwert und in kg (`error_sign`,
+  `measurement_factor` im Katalog, `Watch.scale` in der Vorausrechnung).
+  Ohne das kehrte der Vorschlag den Regler um (Gegenprobe).
+- **Kein Vorschlag**, mit Grund: pH (Totband); Kreis wirkt nicht; keine
+  messbare Antwort; **R² < 0,9 in beiden Richtungen** (die Begasung im
+  Sauerstoffüberlauf und die Gasmischung schwingen nach einem Sprung über —
+  in die andere Richtung gesprungen sind beide sauber); Sollwert außerhalb
+  dessen, was der Stellbereich linear erreicht (Pichia-Rührer bei 20 %);
+  Prozess antwortet gegen das Vorzeichen der Verstärkungen.
+
+**Messung** (E. coli 716 mit den Modellverstärkungen, 1,5 h, Sollwertsprung
+in der Vorausrechnung, 15 min; IAE vorher → mit Vorschlag):
+
+| Kreis | Δt | Strecke | Vorschlag KP / KI | Suche (`tune_po2.py`) | IAE |
+|---|---|---|---|---|---|
+| Rührer | 2 s | K 1,28, T 18 s, L 9 s | 0,50 / 101 | 1 / 60 | 0,13 → 0,084 |
+| Rührer | 10 s | K 1,28, T 17 s, L 26 s | 0,20 / 41 | | 0,17 → 0,19 |
+| Begasung | 2 s | K 0,54, T 17 s, L 9 s | 1,19 / 254 | 5 / 500 | 0,050 → 0,084 |
+| Gasmischung (50 %) | 2 s | K 464, T 36 s, L 7 s | 0,0033 / 0,34 | 0,012 / 1 | 0,072 → 0,16 |
+| Gasmischung (50 %) | 10 s | K 591, T 54 s, L 17 s | 0,0018 / 0,12 | | 7,09 → 1,06 |
+| pO2-Feed | 2 s | K −3,7, T 127 s, L 43 s | −0,36 / −10 | −2 / −15 | 0,11 → 0,18 |
+| Temperatur | 10 s | K 0,024, T 339 s, L 46 s | 130 / 1380 | (8 / 0,1) | 0,19 → 0,035 |
+| Feed R1 | 2 s | Integrator k' 0,24 h⁻¹ | 1490 / 1,3·10⁵ | (15 / 500) | 0,024 → 0,013 |
+
+**Dieselbe Größenordnung wie die Suche** bei allen vier pO2-Kreisen (Faktor
+1,5 bis 5, meist vorsichtiger). Die Suche hat auf genau dieses Szenario hin
+optimiert, SIMC mit τc = θ nicht — wo sie besser ist, ist sie es um
+weniger als den Faktor 2. Bei 10 s holt der Vorschlag die Gasmischung von
+IAE 7,1 auf 1,1 zurück.
+
+- **E.-coli-Temperatur bei 2 s: kein Vorschlag** (R² 0,80 in beiden
+  Richtungen); bei 10 s sauber (0,991). Die Antwort bei 2 s hat Stufen, die
+  weder Mantel noch Flüssigkeit sind — vermutlich der Folgeregler an der
+  Umschaltung Heizen/Kühlen. Offen.
+- **Die Temperaturverstärkungen sind der eigentliche Befund:** `KI_temp1` =
+  0,1 1/h ist eine Nachstellzeit von 80 h. Pichia (Sollwert 30 °C,
+  Arbeitspunkt des Mantels 32 °C) hält mit dem Vorschlag 30,000 °C nach 2 h,
+  RMS 0,11 statt 1,53 K — die Prüflücke aus F-11 ist damit geklärt
+  (`FEHLER.md`).
+- **Integratoren mit kleiner Totzeit bekommen sehr hohe Verstärkungen**
+  (Feed R1 1490, Füllgewicht 327): die Regel ist für τc = θ richtig, aber
+  bei θ von wenigen Sekunden straffer, als ein Kurs es sehen will. Für
+  Phase 4: τc-Knopf sichtbar neben dem Vorschlag, eventuell eine größere
+  Vorgabe für Integratoren — zu entscheiden.
+
+Tests: `tests/test_identification.py`, 16. Gegenproben: ohne Normierung im
+Sprungversuch zwei rot (Strecke, Einheiten), ohne `error_sign` zwei rot.
+
 ### Phase 4 — Werkzeugfenster (1–2 Sitzungen)
 
 - Fenster, Schieber, Plots, Kennzahlen, Hintergrund-Thread, Rechnung beim
