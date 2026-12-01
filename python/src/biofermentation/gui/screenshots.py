@@ -92,6 +92,20 @@ def render(out_dir: Path, db_path: Path | None = None) -> list[Path]:
 
     shoot(_process_templates(), "10_process_templates.png", (720, 420))
 
+    if control is not None:
+        # The tuning tool on the temperature loop, its proposal filled in.
+        from .windows.tuning import TuningWindow
+
+        threaded, TuningWindow.THREADED = TuningWindow.THREADED, False
+        try:
+            tool = control.open_tuning("Temperature")
+            if tool is not None:
+                tool.request_suggestion()
+                shoot(tool, "11_controller_tuning.png", (1000, 720))
+                tool.close()
+        finally:
+            TuningWindow.THREADED = threaded
+
     return written
 
 

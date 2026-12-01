@@ -1270,6 +1270,13 @@ Messstand `tools/tuning_phase0.py`. Was davon über das Werkzeug hinaus gilt:
   default…" nach Rückfrage über `save_model_parameters` (nur neue Projekte).
   `Settings.controller_tuning` blendet Menü und „Tune…"-Knöpfe aus. τc = θ
   bleibt auch für Integratoren (Anwender).
+- **Phase 6 (Einsatz, Doku) steht**, Messstand `tools/tuning_cases.py`.
+  Der Vorschlag trägt weit, wo die Verstärkungen nicht passen (Pichia-
+  Temperatur RMS 1,53 → 0,11 K, Begasung 5 s, Gasmischung 10 s), ist ein
+  Startpunkt, wo sie für dieses Δt gesucht wurden, und zu stark für Pichias
+  Methanol-Feed (Integrator, nichtlinear) — das Fenster unterscheidet
+  „unerreichbar" (beide am Anschlag) von „zu stark" (nur die Schieber).
+  Pichias pO2 ist nach F-37 auch bei 60 % versorgungsbegrenzt.
 - **Pichias Rührerregler sprang zwischen den Anschlägen — das war F-37**,
   nicht `KD_agi`: der D-Anteil antwortete auf eine numerisch schwingende
   Messung. Seit 3.2.0 steht der Rührer am Minimum (versorgungsbegrenzt).

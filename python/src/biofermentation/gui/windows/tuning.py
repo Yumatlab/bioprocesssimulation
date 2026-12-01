@@ -555,17 +555,15 @@ class TuningWindow(QWidget):
                 if math.isfinite(stop):
                     self.output_plot.addLine(y=stop, pen=STOP_PEN)
 
+        stepped = self.scenario().kind == "setpoint step"
         for key, _caption in METRIC_CAPTIONS:
             for label, which in zip(self.metric_labels[key], (old, new), strict=True):
-                label.setText(metric_text(key, getattr(which.metrics, key)))
+                if key in STEP_ONLY and not stepped:
+                    label.setText("—")  # a property of a step response
+                else:
+                    label.setText(metric_text(key, getattr(which.metrics, key)))
 
-        hints = []
-        if new.metrics.at_a_stop:
-            hints.append(
-                f"At a stop {new.metrics.at_stop:.0f} % of the time: the loop cannot reach "
-                "its setpoint, and no gains change that. Change the setpoint or what "
-                "feeds the process."
-            )
+        hints = at_stop_hints(old.metrics, new.metrics)
         if new.stopped:
             hints.append("A stop phase ended the forecast early.")
         self.hint_label.setText(" ".join(hints))
@@ -615,6 +613,10 @@ METRIC_CAPTIONS = (
 )
 
 
+#: Meaningful after a setpoint step only.
+STEP_ONLY = ("overshoot", "settling_time")
+
+
 def metric_text(key: str, value) -> str:
     if value is None:
         return "not within the horizon"
@@ -631,6 +633,29 @@ def plant_text(plant) -> str:
         f"Process: {plant.form}, K = {short(plant.gain)}{unit}, "
         f"T = {plant.T * 3600:.1f} s, L = {plant.L * 3600:.1f} s, fit R² = {plant.r2:.3f}"
     )
+
+
+def at_stop_hints(old, new) -> list[str]:
+    """What sitting at a stop means, which depends on who sits there.
+
+    Both settings at a stop: the setpoint is out of reach, gains change
+    nothing (plan, K3). Only the sliders: they are too strong — measured on
+    Pichia's methanol feed, where τc = θ drives the pump from stop to stop
+    while the current gains never touch one.
+    """
+    if new.at_a_stop and old.at_a_stop:
+        return [
+            f"At a stop {new.at_stop:.0f} % of the time with either setting: the loop "
+            "cannot reach its setpoint, and no gains change that. Change the setpoint "
+            "or what feeds the process."
+        ]
+    if new.at_a_stop:
+        return [
+            f"With the sliders the output sits at a stop {new.at_stop:.0f} % of the time "
+            f"(current gains: {old.at_stop:.0f} %): they are too strong for this loop. "
+            "A larger τc gives a gentler proposal."
+        ]
+    return []
 
 
 def short(value: float) -> str:

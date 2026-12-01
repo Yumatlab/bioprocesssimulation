@@ -680,6 +680,60 @@ Projekt (Test rot), Knöpfe ohne Einstellung (Test rot).
 - Handbuch (englisch), `architecture.md`, `CLAUDE.md`, Bild für
   `gui/screenshots.py`.
 
+#### Ergebnis Phase 6 (01.12.2026)
+
+Messstand `tools/tuning_cases.py`: dieselben Bausteine wie das Fenster, am
+Arbeitspunkt Sprungversuch und Vorschlag (τc = θ), dann „Feinjustieren"
+reproduzierbar als τc = θ, 2θ, 4θ — gewählt die kleinste integrierte
+Abweichung, deren Stellweg höchstens doppelt so groß ist wie mit den heutigen
+Verstärkungen. Vorausrechnung „weiter wie bisher": Pichia (Spätphase) 2 h ab
+1 h, E. coli (716, Modellverstärkungen) 1 h ab 1,5 h — zwei Stunden reichten
+über das Batch-Ende, und pO2 bei 97 % überdeckt jeden Unterschied.
+
+RMS gegen den Sollwert, heute → mit Vorschlag:
+
+| Kreis | 2 s | 5 s | 10 s |
+|---|---|---|---|
+| Pichia Temperatur (Sollwert 30 °C) | 1,53 → **0,11** K | 1,53 → 0,11 | 1,53 → 0,11 |
+| Pichia pO2 Rührer, 20 % und 60 % | kein Vorschlag: unerreichbar, 100 % am Minimum | ebenso | ebenso |
+| Pichia Feed R2 (Integrator) | 0,33 → 0,64 (θ), 0,53 (4θ), Pumpe am Anschlag | 0,33 → 0,53 | 0,33 → **0,24** (4θ) |
+| E. coli pO2 Rührer | 0,29 → **0,19** | 0,29 → 0,26 | 0,30 → 0,42 |
+| E. coli pO2 Begasung | 0,10 → 0,20 | 1,28 → **0,45** (Stellweg 17,8 → 0,63) | kein Vorschlag (R² < 0,9) |
+| E. coli pO2 Gasmischung (50 %) | 6,7 → 10,6 | 6,8 → 12,9 | 28,1 → **5,2** (Stellweg 67 → 0,56) |
+| E. coli Temperatur | kein Vorschlag (R² 0,80) | 0,095 → **0,047** (4θ) | 0,134 → **0,030** (4θ) |
+
+**Was es heißt:**
+
+- **Wo die Verstärkungen nicht passen, trägt der Vorschlag weit.** Pichias
+  Temperatur (Nachstellzeit 80 h), die Begasung bei 5 s und die Gasmischung
+  bei 10 s mit den bei 2 s gefundenen Werten: Faktor 3 bis 14 im RMS, und
+  der Stellweg fällt um eine bis zwei Größenordnungen.
+- **Wo die Verstärkungen für genau dieses Δt gesucht wurden**
+  (`tune_po2.py`, 2 s), ist der Vorschlag ein Startpunkt: beim Rührer besser,
+  bei Begasung und Gasmischung um den Faktor 1,5 bis 2 schlechter — die Suche
+  hat auf genau dieses Szenario hin optimiert.
+- **Pichias Methanol-Feed ist der schwache Fall.** Ein Integrator mit fast
+  keiner Totzeit und stark nichtlinear (ein Sprung nach unten wirkt fünfmal
+  so stark wie nach oben): τc = θ treibt die Pumpe von Anschlag zu Anschlag.
+  Das Fenster sagt das jetzt richtig — „die Schieber sind zu stark, τc
+  größer" statt „unerreichbar" (`at_stop_hints`: unerreichbar nur, wenn auch
+  die heutigen Verstärkungen am Anschlag sitzen).
+- **Pichias pO2 bei 60 % ist nach F-37 ebenfalls versorgungsbegrenzt** —
+  „bei 60 % regelt der Kreis" (CLAUDE.md, vor 3.2.0 gemessen) gilt nicht mehr.
+- **Die E.-coli-Temperatur bei 2 s** bleibt ohne Vorschlag; bei 5 und 10 s
+  passt die Form, bei 2 s nicht. Ursache weiter offen (Folgeregler an der
+  Umschaltung Heizen/Kühlen vermutet).
+
+Dokumentation: Handbuch Abschnitt 7 „Tuning a controller" und in Abschnitt 9
+„Controller tuning on or off", `architecture.md` (das Werkzeug rechnet auf
+Kopien und schreibt nie), CHANGELOG 3.2.0 „Added", Bild
+`11_controller_tuning.png` in `gui/screenshots.py` (der Rendertest zählt 12).
+Dazu: Überschwingen und Ausregelzeit zeigt das Fenster nur nach einem
+Sollwertsprung.
+
+**Offen, Entscheidung des Anwenders:** ob die Temperaturverstärkungen in den
+Modellvorgaben angepasst werden (`KI_temp1` = 0,1 1/h in beiden Organismen).
+
 ### Phase 7 — optional, später: Optimierung per Suche
 
 - Koordinatensuche auf dem log10-Raster, Ziel IAE plus Strafterm für Stellweg

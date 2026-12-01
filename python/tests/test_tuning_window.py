@@ -213,7 +213,7 @@ def test_a_refusal_says_why(qapp):
     tool.set_loop("pO2 — agitation")
     tool.request_suggestion()
     assert "out of reach" in tool.plant_label.text()
-    assert "At a stop" in tool.hint_label.text()
+    assert "with either setting" in tool.hint_label.text()
     tool.close()
 
 
@@ -400,3 +400,22 @@ def test_switched_off_there_is_no_way_to_the_tool(qapp, tmp_path, monkeypatch):
     assert window.open_tuning("pO2 — agitation") is None
     assert window.tuning_window is None
     window.close()
+
+
+def test_a_stop_reached_only_with_the_sliders_is_called_too_strong():
+    """Not 'out of reach': the current gains never touch a stop."""
+    from biofermentation.core.forecast import Metrics
+    from biofermentation.gui.windows.tuning import at_stop_hints
+
+    calm = Metrics(0.1, 0.5, 0.0, 0.1, 0.02, 0.0)
+    banging = Metrics(0.2, 1.0, 0.0, None, 2.0, 100.0)
+    assert "too strong" in at_stop_hints(calm, banging)[0]
+    assert "either setting" in at_stop_hints(banging, banging)[0]
+    assert at_stop_hints(calm, calm) == []
+
+
+def test_overshoot_and_settling_belong_to_a_step(window):
+    window.scenario_box.setCurrentIndex(0)
+    assert window.metric_labels["settling_time"][0].text() == "—"
+    window.scenario_box.setCurrentIndex(1)
+    assert window.metric_labels["settling_time"][0].text() != "—"

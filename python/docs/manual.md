@@ -413,6 +413,57 @@ whose I bar keeps growing while the manipulated variable sits at its limit is in
 windup — it will keep pushing the wrong way long after the deviation has changed
 sign.
 
+### Tuning a controller
+
+**Tune…** under a loop on this tab, or **Settings → Tune controllers…**, opens
+the tuning tool for that loop. It never touches the running process: every
+curve it draws is a forecast — a copy of the process, made the moment you ask,
+computed ahead in the background. The process runs on or stays paused as it
+was.
+
+- **Sliders.** One per gain, logarithmic, three decades either way around the
+  value the process has. Next to it the exact number (type into it to go
+  beyond the slider's ends) and **off** — a part that is switched off is
+  zero, which a logarithmic slider cannot show. The sign is fixed: the
+  pO2-driven feed has negative gains on purpose. The forecast is computed when
+  you let go of a slider, not while you drag it.
+- **Forecast.** *Carry on* lets the process run into its own disturbances
+  (growth, feed, phases); *Setpoint step* moves the setpoint by the amount
+  given at the start, which is what shows a loop's character. Horizon 15 min
+  to 2 h. The grey curve is the process with the gains it has, the blue one
+  with the sliders, both from the same copy. Below them the controller
+  output with its stops, and the numbers side by side: integrated and largest
+  error, overshoot, settling time, output travel, time at a stop. None of
+  them is "the best": less error costs travel.
+- **Suggest.** A step test on a copy — the loop opened, its output stepped,
+  the answer measured against a copy without the step — gives the process's
+  gain K, time constant T and dead time L. SIMC (Skogestad) turns them into
+  a PI setting; the D part is proposed off. **τc** is how fast the closed loop
+  is to answer: empty means as fast as the dead time allows; larger is
+  gentler. The proposal fills the sliders and the forecast shows what it does.
+- **No proposal**, with the reason, where a rule would pretend: pH (a P
+  controller with a dead band, in effect a switch); a loop that does not act
+  in the current mode (shown grey); a setpoint the output cannot reach over
+  its whole range (Pichia's stirrer at 20 % — the slowest stirrer already
+  brings more oxygen than the culture needs); a step response that has
+  neither the shape of a first-order process nor of an integrator.
+- **At a stop.** Sitting at a stop with either setting means the setpoint is
+  out of reach and no gains change that. Sitting there only with the sliders
+  means they are too strong — raise τc.
+- **Apply** writes the sliders into the process as an ordinary parameter
+  change, in the log like any other. **Save as model default…** asks, then
+  stores them in the model: projects created from now on start with them,
+  none that exists changes — the open one neither.
+
+The step width belongs to the gains. A setting found at Δt = 2 s does not
+carry to 10 s; the dead time grows with the step, and the step test measures
+it at the step width of the project. What a proposal brought on the shipped
+projects is measured in `Projektplan_Regleroptimierung.md` (phase 6): a lot
+where the gains do not fit (Pichia's temperature: 1.53 → 0.11 K RMS; aeration
+at 5 s, gas mixing at 10 s), a starting point where they were searched for
+this very step width, and too much for Pichia's methanol feed with τc left
+empty.
+
 ---
 
 ## 8. Evaluating
@@ -625,6 +676,13 @@ Measured on a file bloated to 82.7 MB: 0.6 MB afterwards, 0.06 s.
 **Settings…** can lock the run controls: Δt stays visible but unchangeable, and
 the speed factor disappears entirely. A run everybody started with the same step
 width is comparable. When it is active, the window title says so.
+
+### Controller tuning on or off
+
+**Settings… → Controller tuning** decides whether the tuning tool is offered.
+Unticked, neither the Settings menu nor the Controllers tab leads to it, for
+a course in which the gains are to be found by hand. A course setting, not a
+lock.
 
 ### Process templates on or off
 

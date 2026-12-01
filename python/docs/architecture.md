@@ -255,6 +255,19 @@ and afterwards the panels and the sheet are loaded again so they never
 disagree. A test runs the reference project with a click and with the same
 flag set by hand and requires both runs to be identical.
 
+**The tuning tool computes on copies and never writes**
+(`windows/tuning.py`, with `core/forecast.py`, `control/tuning.py` and
+`control/identification.py` below it, none of them Qt). The copy is taken in
+the GUI thread — where the runner computes, so it is never half a step — and
+computed ahead in a thread; a `Scheduler` with one waiting place replaces a
+waiting request by a newer one. "Apply" and "Save as model default" are
+signals: the control window writes, through `_set_parameter` like a panel,
+and a test requires the applied setting to run exactly like the same gains
+set by hand. The catalogue holds, per loop, how its controller normalises
+error and output — written as the models write them and tested against
+their source — because a tuning rule in other units is off by orders of
+magnitude.
+
 **Any tab can be detached** (`widgets/detachable_tabs.py`). The page is moved
 into a window of its own, not copied, and `ControlWindow.refresh()` redraws
 what the operator sees: the front tab and every detached one.

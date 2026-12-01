@@ -15,6 +15,18 @@ Errors found while measuring the loops for the controller tuning tool
 (`Projektplan_Regleroptimierung.md`, phase 0). Each fix is recorded in
 `docs/changes_from_matlab.md` with its measured effect.
 
+### Added
+
+- **Controller tuning tool** (Settings → Tune controllers…, or Tune… under a
+  loop on the Controllers tab). Gains on log sliders, a forecast of the
+  running process with the current gains against the sliders, numbers side
+  by side, and a proposal from a step test (SIMC) — or the reason there is
+  none. It computes on copies and never writes into the process; Apply is an
+  ordinary, logged parameter change, Save as model default reaches new
+  projects only. Can be switched off in the settings. Measured: Pichia's
+  temperature loop, whose integral time was 80 h, holds 30.0 °C with the
+  proposal instead of 31.5 °C.
+
 ### Fixed (errors inherited from MATLAB)
 
 - **F-37** Oxygen transfer and uptake follow the dissolved oxygen within a
